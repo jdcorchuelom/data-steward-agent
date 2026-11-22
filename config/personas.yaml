@@ -1,0 +1,70 @@
+# Usuarios de prueba (ficticios). Cada uno es un rol IAM en la cuenta AWS sandbox: persona-<id>.
+usuarios:
+  - id: valeria
+    nombre: Valeria
+    rol: analista_bi
+    area: ventas
+    paises: [PE]
+    capacitaciones: []
+  - id: andres
+    nombre: Andrés
+    rol: data_scientist
+    area: credito_riesgo
+    paises: [PA]
+    capacitaciones: []
+  - id: sofia
+    nombre: Sofía
+    rol: analista_fraude
+    area: pagos
+    paises: [PA]
+    capacitaciones: []
+  - id: lucia
+    nombre: Lucía
+    rol: analista_marketing
+    area: marketing
+    paises: [ES]
+    capacitaciones: []          # sin RGPD vigente: R07 la bloquea con PII de España
+  - id: carlos
+    nombre: Carlos
+    rol: analista
+    area: finanzas
+    paises: [CO]
+    capacitaciones: []
+  - id: mateo
+    nombre: Mateo
+    rol: analista_marketing
+    area: marketing
+    paises: [MX]
+    capacitaciones: []
+  - id: paola
+    nombre: Paola
+    rol: soporte_comercios
+    area: pagos
+    paises: [PA]
+    capacitaciones: []
+
+owners:
+  - id: ow_clientes
+    nombre: Marta
+  - id: ow_ventas_pe
+    nombre: Rosa
+  - id: ow_riesgo
+    nombre: Diego
+  - id: ow_riesgo_pa
+    nombre: Diego
+  - id: ow_pagos
+    nombre: Elena
+  - id: ow_pagos_pa
+    nombre: Elena
+  - id: ow_rrhh
+    nombre: Jorge
+  - id: ow_finanzas
+    nombre: Iván
+  - id: ow_marketing
+    nombre: Ana
+  - id: ow_supply
+    nombre: Luis
+
+steward:
+  id: gob_steward
+  nombre: Paula

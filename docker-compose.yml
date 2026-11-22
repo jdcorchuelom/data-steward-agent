@@ -1,0 +1,76 @@
+# Stack local completo. Por defecto todo en modo "fake" (sin AWS ni llamadas a Claude):
+#   docker compose up --build
+# Para Claude real:  LLM_MODE=real docker compose up --build   (requiere ANTHROPIC_API_KEY en .env)
+# Para AWS sandbox:  BACKEND_MODE=aws docker compose up --build (requiere credenciales/roles en .env)
+#
+# Nota: en .env el hash bcrypt de DOCENTE_PASS_HASH va entre comillas simples ('$2b$12$...')
+# para que Compose no interprete los signos $.
+name: data-steward
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    ports: ["6333:6333"]
+    volumes: ["qdrant_data:/qdrant/storage"]
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: steward
+      POSTGRES_PASSWORD: steward
+      POSTGRES_DB: steward
+    ports: ["5432:5432"]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U steward -d steward"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mcp_server:
+    build: services/mcp_server
+    env_file: .env
+    environment:
+      BACKEND_MODE: ${BACKEND_MODE:-fake}
+      DATABASE_URL: postgresql://steward:steward@postgres:5432/steward
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ""
+      MCP_TOKEN: ${MCP_TOKEN:-dev-mcp-token}
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      qdrant: {condition: service_started}
+
+  agent_api:
+    build: services/agent_api
+    env_file: .env
+    environment:
+      LLM_MODE: ${LLM_MODE:-fake}
+      DATABASE_URL: postgresql://steward:steward@postgres:5432/steward
+      MCP_URL: http://mcp_server:8000/mcp
+      MCP_TOKEN: ${MCP_TOKEN:-dev-mcp-token}
+      AGENT_API_TOKEN: ${AGENT_API_TOKEN:-dev-agent-token}
+    ports: ["8080:8080"]
+    depends_on:
+      - mcp_server
+      - postgres
+
+  chat_web:
+    build: services/chat_web
+    env_file: .env
+    environment:
+      AGENT_API_URL: http://agent_api:8080
+      AGENT_API_TOKEN: ${AGENT_API_TOKEN:-dev-agent-token}
+      PERSONAS_PATH: /app/config/personas.yaml
+      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-change-me-0123456789}
+    volumes:
+      - ./config:/app/config:ro
+    ports: ["8081:8080"]   # chat en http://localhost:8081 (8080 lo usa agent_api)
+    depends_on:
+      - agent_api
+
+volumes:
+  qdrant_data:
+  pg_data:

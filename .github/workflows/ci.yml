@@ -1,0 +1,40 @@
+name: CI
+
+# Pruebas unitarias en modo fake (sin Claude ni AWS) + ruff, para cada servicio.
+# En main lo invoca deploy.yml (workflow_call) para no correr dos veces.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        path: [services/mcp_server, services/agent_api, services/chat_web, evals]
+    env:
+      BACKEND_MODE: fake
+      LLM_MODE: fake
+      LANGSMITH_TRACING: "false"
+      ANTHROPIC_API_KEY: "ci-no-llamar"   # valor ficticio: en CI nunca se llama a Anthropic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar ${{ matrix.path }}
+        run: |
+          python -m pip install -U pip
+          pip install -e "${{ matrix.path }}[dev]" || pip install -e "${{ matrix.path }}" pytest ruff
+      - name: Ruff
+        run: ruff check ${{ matrix.path }}
+      - name: Pytest
+        working-directory: ${{ matrix.path }}
+        run: pytest -q

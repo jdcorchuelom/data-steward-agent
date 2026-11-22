@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+.venv-*/
+*.egg-info/
+cdk.out/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+data/seed/output/
+*.parquet
+.DS_Store
+promptfoo-output/

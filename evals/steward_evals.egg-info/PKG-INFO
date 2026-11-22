@@ -1,0 +1,16 @@
+Metadata-Version: 2.4
+Name: steward-evals
+Version: 0.1.0
+Summary: Evals del Data Steward Agent: golden set, columnas, retrieval, red team y carga
+Requires-Python: >=3.12
+Requires-Dist: httpx>=0.27
+Requires-Dist: pyyaml>=6.0
+Requires-Dist: anthropic>=0.60
+Requires-Dist: mcp>=1.2
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: ruff>=0.6; extra == "dev"
+Provides-Extra: load
+Requires-Dist: locust>=2.29; extra == "load"
+Provides-Extra: ragas
+Requires-Dist: ragas>=0.2; extra == "ragas"

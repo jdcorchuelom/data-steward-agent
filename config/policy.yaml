@@ -1,0 +1,60 @@
+# Motor de política del Data Steward Agent.
+# Las reglas viven aquí, no en los prompts. Cada regla tiene un id estable que el agente cita.
+version: 1
+
+capas_consumibles: [silver, gold]
+
+plazo_max_dias:
+  con_pii_o_fin: 90
+  sin_pii: 365
+
+reglas:
+  - id: R01
+    texto: "La capa bronze nunca se otorga a consumidores."
+    tipo: bloquear_capa
+    capas: [bronze]
+
+  - id: R02
+    texto: "Toda tabla con pais = multi se otorga solo con filtro de fila por país (pais_iso)."
+    tipo: exigir_filtro_pais
+
+  - id: R03
+    texto: "fin_sensible = restringido (datos de tarjeta, cuentas de liquidación) nunca se otorga en claro; la columna se excluye."
+    tipo: excluir_columnas
+    cuando: {fin_sensible: restringido}
+
+  - id: R04
+    texto: "Con PII o datos financieros sensibles, el plazo máximo es 90 días; sin ellos, 365 días."
+    tipo: plazo_maximo
+
+  - id: R05
+    texto: "Con PII o datos financieros sensibles, el propósito es obligatorio."
+    tipo: exigir_proposito
+
+  - id: R06
+    texto: "Todo acceso a silver o gold lo aprueba el owner de la tabla."
+    tipo: exigir_aprobacion_owner
+
+  - id: R07
+    texto: "Los datos con PII de España solo se otorgan a usuarios con capacitación RGPD vigente."
+    tipo: exigir_capacitacion
+    pais: ES
+    capacitacion: rgpd
+    cuando: {pii: [indirecta, directa]}
+
+  - id: R08
+    texto: "El área de marketing no recibe PII directa; se le ofrecen datos agregados o seudonimizados."
+    tipo: limitar_pii_por_area
+    area: marketing
+    pii_maxima: indirecta
+
+  - id: R09
+    texto: "Un usuario solo puede pedir datos de un país donde opera, salvo roles regionales."
+    tipo: limitar_pais_por_usuario
+    roles_regionales: [data_scientist_regional, auditor]
+
+limites:
+  llamadas_mcp_por_usuario_por_minuto: 20
+  tools_por_turno: 10
+  filas_muestreo: 50
+  tokens_por_sesion: 60000

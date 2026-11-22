@@ -1,0 +1,5 @@
+# SLOs de la prueba de carga con LLM_MODE=fake (mide la plomería: API, MCP, base de datos).
+p95_ms: 2000        # p95 de /v1/chat completo < 2 s
+max_error_rate: 0.01  # < 1 % de errores
+min_requests: 50    # evita aprobar una corrida vacía
+request_name: "/v1/chat (total hasta done)"

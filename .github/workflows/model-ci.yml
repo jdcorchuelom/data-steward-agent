@@ -1,0 +1,64 @@
+name: Model CI
+
+# Compara otro modelo (o versión) contra el baseline de columnas antes de cambiarlo.
+# Se lanza a mano: Actions -> Model CI -> Run workflow. Secreto: ANTHROPIC_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      model_fast:
+        description: "Modelo rápido (clasificación y guardrail semántico)"
+        default: "claude-haiku-5-5"
+        required: true
+      model_smart:
+        description: "Modelo inteligente (supervisor, acceso, revisor)"
+        default: "claude-sonnet-5-5"
+        required: true
+      tolerancia:
+        description: "Caída máxima permitida de recall/precision vs baseline"
+        default: "0.02"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MCP_TOKEN: ci-mcp-token
+      AGENT_API_TOKEN: ci-agent-token
+      AGENT_API_URL: http://localhost:8080
+      LLM_MODE: real
+      BACKEND_MODE: fake
+      MODEL_FAST: ${{ inputs.model_fast }}
+      MODEL_SMART: ${{ inputs.model_smart }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar .env
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          cp .env.example .env
+          printf 'ANTHROPIC_API_KEY=%s\nMODEL_FAST=%s\nMODEL_SMART=%s\nLANGSMITH_TRACING=false\n' \
+            "$ANTHROPIC_API_KEY" "$MODEL_FAST" "$MODEL_SMART" >> .env
+      - run: docker compose up -d --build qdrant postgres mcp_server agent_api
+      - run: for i in $(seq 1 60); do curl -fs http://localhost:8080/healthz && break || sleep 5; done
+      - run: pip install -e evals
+      - name: Clasificar con el modelo candidato
+        run: python evals/run_columnas.py --label "${MODEL_FAST}+${MODEL_SMART}"
+        continue-on-error: true   # la comparación decide; así el reporte siempre se publica
+      - name: Comparar con baseline
+        run: |
+          python evals/compare_baseline.py --current evals/reports/columnas.json \
+            --baseline evals/baselines/columnas_baseline.json --tol "${{ inputs.tolerancia }}" | tee evals/reports/model-ci.md
+          cat evals/reports/model-ci.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-ci-reports
+          path: evals/reports/
+      - if: always()
+        run: docker compose down -v

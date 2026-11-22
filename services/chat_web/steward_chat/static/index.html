@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Steward Agent</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <section id="login" class="card center" hidden>
+    <h1>Data Steward Agent</h1>
+    <p class="muted">Empresa ficticia · datos sintéticos. Ingresa con las credenciales entregadas al docente.</p>
+    <form id="login-form">
+      <label>Usuario <input id="l-user" autocomplete="username" required></label>
+      <label>Contraseña <input id="l-pass" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Entrar</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <header>
+      <strong>Data Steward Agent</strong>
+      <label class="persona">Persona
+        <select id="persona-select" aria-label="Persona"></select>
+      </label>
+      <button id="logout" class="ghost">Salir</button>
+    </header>
+
+    <nav id="tabs">
+      <button data-tab="chat" class="tab active">Chat</button>
+      <button data-tab="owner" class="tab" id="tab-owner" hidden>Bandeja del owner</button>
+      <button data-tab="steward" class="tab" id="tab-steward" hidden>Bandeja del steward</button>
+    </nav>
+
+    <main>
+      <section id="view-chat">
+        <p id="persona-info" class="muted"></p>
+        <div id="messages" aria-live="polite"></div>
+        <form id="chat-form">
+          <textarea id="chat-input" rows="2" placeholder="Escribe tu solicitud de datos…" required></textarea>
+          <button type="submit" id="send">Enviar</button>
+        </form>
+        <p class="muted small">Ejemplos: «Verifica mi acceso a silver_credito.cuentas_tarjeta» · «Necesito el historial de tarjetas de Panamá para un modelo de mora, 90 días».</p>
+      </section>
+
+      <section id="view-owner" hidden>
+        <div class="row"><h2>Solicitudes pendientes</h2><button id="owner-refresh" class="ghost">Actualizar</button></div>
+        <div id="owner-list"></div>
+      </section>
+
+      <section id="view-steward" hidden>
+        <div class="row"><h2>Propuestas de etiquetas</h2><button id="steward-refresh" class="ghost">Actualizar</button></div>
+        <div id="steward-list"></div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

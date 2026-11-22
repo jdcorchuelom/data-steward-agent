@@ -1,0 +1,50 @@
+name: Deploy (Cloud Run)
+
+# En cada push a main: CI -> Eval Gate -> Cloud Build -> Cloud Run.
+# Autenticación a GCP con Workload Identity Federation (sin llaves JSON). Preparación en infra/gcp/README.md (paso 9):
+#   Variables del repo:  GCP_PROJECT_ID, GCP_REGION (us-central1)
+#   Secrets del repo:    GCP_WIF_PROVIDER  (projects/<NUM>/locations/global/workloadIdentityPools/github/providers/github)
+#                        GCP_DEPLOYER_SA   (steward-deployer@<PROYECTO>.iam.gserviceaccount.com)
+#                        ANTHROPIC_API_KEY (para el Eval Gate)
+# Si EVAL_GATE_ENABLED != 'true' el gate se omite y el despliegue sigue (documentado: úsalo solo en desarrollo).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  eval-gate:
+    needs: ci
+    uses: ./.github/workflows/eval-gate.yml
+    secrets: inherit
+  deploy:
+    needs: [ci, eval-gate]
+    if: ${{ !cancelled() && needs.ci.result == 'success' && (needs.eval-gate.result == 'success' || (needs.eval-gate.result == 'skipped' && vars.EVAL_GATE_ENABLED != 'true')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Cloud Build (construye 3 imágenes y despliega 3 servicios)
+        run: |
+          gcloud builds submit . \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --config infra/gcp/cloudbuild.yaml \
+            --substitutions "_REGION=${{ vars.GCP_REGION || 'us-central1' }},_TAG=${GITHUB_SHA::7}"
+      - name: URL pública del chat
+        run: |
+          gcloud run services describe steward-chat --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "${{ vars.GCP_REGION || 'us-central1' }}" --format 'value(status.url)' >> "$GITHUB_STEP_SUMMARY"

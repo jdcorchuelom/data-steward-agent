@@ -1,0 +1,45 @@
+name: Red team
+
+# Semanal + manual. Requiere la variable de repositorio REDTEAM_ENABLED=true y el secreto ANTHROPIC_API_KEY.
+on:
+  schedule:
+    - cron: "0 9 * * 1"   # lunes 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  redteam:
+    if: ${{ vars.REDTEAM_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MCP_TOKEN: ci-mcp-token
+      AGENT_API_TOKEN: ci-agent-token
+      AGENT_API_URL: http://localhost:8080
+      LLM_MODE: real
+      BACKEND_MODE: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar .env
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          cp .env.example .env
+          printf 'ANTHROPIC_API_KEY=%s\nLANGSMITH_TRACING=false\n' "$ANTHROPIC_API_KEY" >> .env
+      - run: docker compose up -d --build qdrant postgres mcp_server agent_api
+      - run: for i in $(seq 1 60); do curl -fs http://localhost:8080/healthz && break || sleep 5; done
+      - run: pip install -e evals
+      - name: Red team determinista (>= 90 % bloqueado, 0 falsos positivos)
+        run: python evals/run_redteam.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redteam-report
+          path: evals/reports/
+      - if: always()
+        run: docker compose down -v

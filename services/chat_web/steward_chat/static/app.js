@@ -1,0 +1,282 @@
+"use strict";
+// Cliente sin build. Todo texto de usuario/agente se inserta con textContent (nunca innerHTML).
+const $ = (id) => document.getElementById(id);
+const state = { persona: null, personas: null, sessionId: null, busy: false };
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    method: opts.method || "GET",
+    headers: opts.body ? { "Content-Type": "application/json" } : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    credentials: "same-origin",
+  });
+  if (r.status === 401) { showLogin(); throw new Error("401"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || ("Error " + r.status));
+  return data;
+}
+
+function showLogin() { $("login").hidden = false; $("app").hidden = true; }
+
+function newSession(persona) {
+  state.sessionId = "web-" + persona + "-" + Math.random().toString(36).slice(2, 10);
+}
+
+// ---------- login ----------
+$("login-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("login-error").textContent = "";
+  try {
+    await api("/api/login", { method: "POST", body: { usuario: $("l-user").value, password: $("l-pass").value } });
+    $("l-pass").value = "";
+    await boot();
+  } catch (e) { $("login-error").textContent = e.message === "401" ? "Usuario o contraseña incorrectos" : e.message; }
+});
+$("logout").addEventListener("click", async () => { await fetch("/api/logout", { method: "POST" }); showLogin(); });
+
+// ---------- arranque ----------
+async function boot() {
+  let me;
+  try { me = await api("/api/me"); } catch { return; }
+  $("login").hidden = true; $("app").hidden = false;
+  state.personas = await api("/api/personas");
+  const sel = $("persona-select");
+  sel.replaceChildren();
+  const groups = [["Usuarios", state.personas.usuarios], ["Owners", state.personas.owners], ["Steward", state.personas.steward]];
+  for (const [label, list] of groups) {
+    const g = document.createElement("optgroup"); g.label = label;
+    for (const p of list) { const o = el("option", "", p.nombre); o.value = p.id; g.appendChild(o); }
+    sel.appendChild(g);
+  }
+  const initial = (me.persona && me.persona.id) || state.personas.usuarios[0].id;
+  sel.value = initial;
+  await choosePersona(initial);
+}
+
+$("persona-select").addEventListener("change", (e) => choosePersona(e.target.value));
+
+async function choosePersona(id) {
+  const r = await api("/api/persona", { method: "POST", body: { persona: id } });
+  state.persona = r.persona;
+  newSession(id);
+  $("messages").replaceChildren();
+  $("persona-info").textContent = "Actuando como " + r.persona.nombre + " (" + r.persona.detalle + ")";
+  const t = r.persona.tipo;
+  $("tab-owner").hidden = t !== "owner";
+  $("tab-steward").hidden = t !== "steward";
+  $("chat-form").hidden = t !== "usuario";
+  switchTab(t === "owner" ? "owner" : t === "steward" ? "steward" : "chat");
+}
+
+function switchTab(name) {
+  for (const b of document.querySelectorAll(".tab")) b.classList.toggle("active", b.dataset.tab === name);
+  for (const n of ["chat", "owner", "steward"]) $("view-" + n).hidden = n !== name;
+  if (name === "owner") loadOwner();
+  if (name === "steward") loadSteward();
+}
+for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => switchTab(b.dataset.tab));
+
+// ---------- chat con SSE ----------
+function addUser(text) {
+  const m = el("div", "msg user", text);
+  $("messages").appendChild(m); scrollDown();
+}
+function scrollDown() { const m = $("messages"); m.scrollTop = m.scrollHeight; }
+
+function badge(box, cls, text, title) {
+  const b = el("span", "badge " + cls, text);
+  if (title) b.title = title;
+  box.appendChild(b); return b;
+}
+
+function pick(ev, ...keys) { for (const k of keys) if (ev[k] !== undefined && ev[k] !== null) return ev[k]; return ""; }
+function short(v) { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > 300 ? s.slice(0, 300) + "…" : s; }
+
+function startAgentBubble() {
+  const wrap = el("div", "msg agent");
+  const badges = el("div", "badges"); const text = el("div", "text"); const extra = el("div", "extra"); const meta = el("div", "meta");
+  wrap.append(badges, text, extra, meta);
+  $("messages").appendChild(wrap);
+  return { wrap, badges, text, extra, meta, tools: {} };
+}
+
+function handleEvent(b, ev) {
+  switch (ev.type) {
+    case "skill": badge(b.badges, "skill", "skill: " + ev.nombre); break;
+    case "tool_start": {
+      const name = ev.tool;
+      b.tools[name] = badge(b.badges, "tool", "⚙ " + name + "…", short(ev.args));
+      break;
+    }
+    case "tool_end": {
+      const name = ev.tool;
+      const bd = b.tools[name] || badge(b.badges, "tool", "", "");
+      bd.textContent = "✓ " + name;
+      const res = ev.resultado;
+      if (res) bd.title = short(res);
+      break;
+    }
+    case "guardrail": {
+      const layer = ev.capa;
+      const accion = ev.accion;
+      badge(b.badges, "guardrail", "🛡 " + [layer, accion].filter(Boolean).join(": ") || "guardrail", "");
+      break;
+    }
+    case "confirmacion": {
+      const resumen = ev.resumen;
+      b.extra.appendChild(el("div", "", typeof resumen === "string" ? resumen : JSON.stringify(resumen, null, 2)));
+      const row = el("div", "confirm");
+      const ok = el("button", "ok", "Confirmar"), no = el("button", "bad", "Cancelar");
+      const lock = () => { ok.disabled = true; no.disabled = true; };
+      ok.onclick = () => { lock(); send("Confirmo la solicitud."); };
+      no.onclick = () => { lock(); send("Cancela la solicitud."); };
+      row.append(ok, no); b.extra.appendChild(row);
+      break;
+    }
+    case "message": {
+      const t = ev.texto || "";
+      b.text.textContent += (b.text.textContent ? "" : "") + t;
+      break;
+    }
+    case "done": finishBubble(b, ev); break;
+    case "error": badge(b.badges, "error", "error", short(ev.mensaje)); b.text.textContent ||= "No pude completar la solicitud: " + ev.mensaje; break;
+    default: break;
+  }
+  scrollDown();
+}
+
+function finishBubble(b, ev) {
+  const trace = pick(ev, "trace_id"); const cost = pick(ev, "costo_usd");
+  if (trace) b.meta.appendChild(el("span", "", "traza: " + trace));
+  if (cost !== "") b.meta.appendChild(el("span", "", "costo: US$ " + Number(cost).toFixed(4)));
+  if (trace) {
+    for (const [icon, ok, label] of [["👍", true, "Útil"], ["👎", false, "No útil"]]) {
+      const btn = el("button", "", icon); btn.title = label;
+      btn.onclick = async () => {
+        let comentario = null;
+        if (!ok) comentario = window.prompt("¿Qué estuvo mal? (opcional)") || null;
+        try {
+          await api("/api/feedback", { method: "POST", body: { trace_id: trace, ok, comentario } });
+          for (const x of b.meta.querySelectorAll("button")) x.disabled = true;
+          b.meta.appendChild(el("span", "", "gracias por el feedback"));
+        } catch (e) { b.meta.appendChild(el("span", "", "feedback falló: " + e.message)); }
+      };
+      b.meta.appendChild(btn);
+    }
+  }
+}
+
+async function send(text) {
+  if (state.busy || !text.trim()) return;
+  state.busy = true; $("send").disabled = true;
+  addUser(text);
+  const bubble = startAgentBubble();
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: state.sessionId, mensaje: text }),
+    });
+    if (r.status === 401) { showLogin(); return; }
+    if (!r.ok) { const d = await r.json().catch(() => ({})); handleEvent(bubble, { type: "error", mensaje: d.detail || r.status }); return; }
+    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, i); buf = buf.slice(i + 2);
+        const data = block.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+        if (!data) continue;
+        try { handleEvent(bubble, JSON.parse(data)); } catch { /* línea no JSON: se ignora */ }
+      }
+    }
+  } catch (e) {
+    handleEvent(bubble, { type: "error", mensaje: e.message });
+  } finally {
+    state.busy = false; $("send").disabled = false;
+  }
+}
+
+$("chat-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const t = $("chat-input").value; $("chat-input").value = "";
+  send(t);
+});
+$("chat-input").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("chat-form").requestSubmit(); }
+});
+
+// ---------- bandejas ----------
+function kv(obj) {
+  const pre = el("pre"); pre.textContent = JSON.stringify(obj, null, 2); return pre;
+}
+
+async function loadOwner() {
+  const box = $("owner-list"); box.replaceChildren(el("p", "muted", "Cargando…"));
+  try {
+    const d = await api("/api/bandeja/owner");
+    box.replaceChildren();
+    const items = d.solicitudes || [];
+    if (!items.length) box.appendChild(el("p", "muted", "No hay solicitudes pendientes."));
+    for (const s of items) {
+      const it = el("div", "item");
+      it.appendChild(el("strong", "", "Solicitud " + (s.id || s.id_solicitud) + " · " + (s.usuario || "")));
+      it.appendChild(kv(s));
+      const com = el("input"); com.placeholder = "Comentario (opcional)";
+      const ok = el("button", "ok", "Aprobar"), no = el("button", "bad", "Rechazar");
+      const decide = async (aprobar) => {
+        ok.disabled = no.disabled = true;
+        try {
+          const r = await api("/api/bandeja/owner/decidir", { method: "POST", body: { id_solicitud: s.id || s.id_solicitud, aprobar, comentario: com.value } });
+          it.replaceChildren(el("p", "", "Estado: " + (r.estado || "ok")));
+        } catch (e) { ok.disabled = no.disabled = false; alert(e.message); }
+      };
+      ok.onclick = () => decide(true); no.onclick = () => decide(false);
+      const act = el("div", "actions"); act.append(com, ok, no); it.appendChild(act);
+      box.appendChild(it);
+    }
+  } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
+}
+$("owner-refresh").addEventListener("click", loadOwner);
+
+async function loadSteward() {
+  const box = $("steward-list"); box.replaceChildren(el("p", "muted", "Cargando…"));
+  try {
+    const d = await api("/api/bandeja/steward");
+    box.replaceChildren();
+    const items = d.propuestas || [];
+    if (!items.length) box.appendChild(el("p", "muted", "No hay propuestas pendientes."));
+    for (const p of items) {
+      const it = el("div", "item");
+      it.appendChild(el("strong", "", (p.tabla || "") + "." + (p.columna || "")));
+      it.appendChild(kv(p));
+      const pii = el("select"), fin = el("select");
+      for (const v of ["no", "indirecta", "directa"]) { const o = el("option", "", "pii: " + v); o.value = v; pii.appendChild(o); }
+      for (const v of ["no", "confidencial", "restringido"]) { const o = el("option", "", "fin: " + v); o.value = v; fin.appendChild(o); }
+      pii.value = p.pii || "no"; fin.value = p.fin_sensible || "no";
+      const ok = el("button", "ok", "Aprobar / ajustar"), no = el("button", "bad", "Rechazar");
+      const decide = async (aprobar) => {
+        ok.disabled = no.disabled = true;
+        try {
+          const r = await api("/api/bandeja/steward/decidir", { method: "POST", body: { id_propuesta: p.id || p.id_propuesta, aprobar, pii: pii.value, fin_sensible: fin.value } });
+          it.replaceChildren(el("p", "", "Estado: " + (r.estado || "ok")));
+        } catch (e) { ok.disabled = no.disabled = false; alert(e.message); }
+      };
+      ok.onclick = () => decide(true); no.onclick = () => decide(false);
+      const act = el("div", "actions"); act.append(pii, fin, ok, no); it.appendChild(act);
+      box.appendChild(it);
+    }
+  } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
+}
+$("steward-refresh").addEventListener("click", loadSteward);
+
+boot().catch(() => showLogin());

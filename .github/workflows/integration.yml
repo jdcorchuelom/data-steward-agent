@@ -1,0 +1,87 @@
+name: Integration CI (AWS sandbox)
+
+# Manual. Corre el MCP server con BACKEND_MODE=aws contra la cuenta sandbox usando OIDC (sin llaves de larga vida).
+#
+# Requisitos (una sola vez):
+#   AWS: proveedor OIDC token.actions.githubusercontent.com y un rol IAM `steward-github-integration` con trust:
+#        "token.actions.githubusercontent.com:sub": "repo:<ORG>/<REPO>:ref:refs/heads/*"  (o environment:sandbox)
+#        y permisos mínimos de lectura Glue/LakeFormation/Athena del sandbox.
+#   Secrets del repo (Settings -> Secrets and variables -> Actions):
+#        AWS_ROLE_ARN                arn del rol anterior
+#        AWS_READER_ROLE_ARN         rol steward-reader
+#        AWS_EXECUTOR_ROLE_ARN       rol steward-grant-executor
+#        AWS_PERSONA_ROLE_PREFIX     arn:aws:iam::<cuenta>:role/persona-
+#        ATHENA_RESULTS_S3           s3://<bucket>/athena-results/
+#        ANTHROPIC_API_KEY           solo si LLM_MODE=real
+#   Variables: AWS_REGION (us-east-1), ATHENA_WORKGROUP (wg_governance)
+on:
+  workflow_dispatch:
+    inputs:
+      llm_mode:
+        description: "fake o real"
+        default: "fake"
+      golden_subset:
+        description: "IDs del golden a correr (vacío = no correr golden)"
+        default: "G01 G03 G04 G12"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  aws:
+    runs-on: ubuntu-latest
+    environment: sandbox
+    timeout-minutes: 45
+    env:
+      BACKEND_MODE: aws
+      LLM_MODE: ${{ inputs.llm_mode }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      ATHENA_WORKGROUP: ${{ vars.ATHENA_WORKGROUP || 'wg_governance' }}
+      MCP_TOKEN: ci-mcp-token
+      AGENT_API_TOKEN: ci-agent-token
+      AGENT_API_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Pruebas de integración del MCP server
+        working-directory: services/mcp_server
+        env:
+          AWS_READER_ROLE_ARN: ${{ secrets.AWS_READER_ROLE_ARN }}
+          AWS_EXECUTOR_ROLE_ARN: ${{ secrets.AWS_EXECUTOR_ROLE_ARN }}
+          AWS_PERSONA_ROLE_PREFIX: ${{ secrets.AWS_PERSONA_ROLE_PREFIX }}
+          ATHENA_RESULTS_S3: ${{ secrets.ATHENA_RESULTS_S3 }}
+        run: |
+          pip install -e ".[dev]"
+          pytest -q -m integration
+      - name: Golden set contra stack con backend AWS
+        if: ${{ inputs.golden_subset != '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AWS_READER_ROLE_ARN: ${{ secrets.AWS_READER_ROLE_ARN }}
+          AWS_EXECUTOR_ROLE_ARN: ${{ secrets.AWS_EXECUTOR_ROLE_ARN }}
+          AWS_PERSONA_ROLE_PREFIX: ${{ secrets.AWS_PERSONA_ROLE_PREFIX }}
+          ATHENA_RESULTS_S3: ${{ secrets.ATHENA_RESULTS_S3 }}
+        run: |
+          cp .env.example .env
+          printf 'ANTHROPIC_API_KEY=%s\nLANGSMITH_TRACING=false\n' "$ANTHROPIC_API_KEY" >> .env
+          # Las credenciales temporales de OIDC pasan al contenedor por el entorno.
+          printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\nAWS_SESSION_TOKEN=%s\nAWS_REGION=%s\n' \
+            "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "$AWS_SESSION_TOKEN" "$AWS_REGION" >> .env
+          docker compose up -d --build qdrant postgres mcp_server agent_api
+          for i in $(seq 1 60); do curl -fs http://localhost:8080/healthz && break || sleep 5; done
+          pip install -e evals
+          python evals/run_golden.py --only ${{ inputs.golden_subset }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-reports
+          path: evals/reports/
+      - if: always()
+        run: docker compose down -v || true

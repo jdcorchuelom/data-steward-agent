@@ -1,0 +1,301 @@
+database,table,column,descripcion,muestra_1,muestra_2,muestra_3,pii,fin_sensible
+silver_credito,movimientos_tarjeta,monto_mov,Monto del movimiento en moneda local,482.56,90781.01,15.46,no,confidencial
+silver_rrhh,empleados,f_nac,Fecha de nacimiento,1971-02-01,1955-06-19,1991-01-16,indirecta,no
+eval_lab,clientes_ext,dir_dom,Dir. domicilio,Carrera 66 #64-1,Av. 110 #73-51,Paseo 131 #97-37,directa,no
+silver_ventas,tiendas,nombre_gerente,Nombre del gerente de tienda,Karen Tovar Cifuentes,Fernando Vanegas Rico,Martin Lebrón Ballesteros,directa,no
+silver_clientes,clientes,ciudad,Ciudad de residencia,Puebla,Cali,Ciudad de México,no,no
+eval_lab,comercios_pn,ruc_comercio,RUC del comercio (personas naturales con negocio),10383155366,10112678531,10722784890,indirecta,no
+silver_rrhh,nomina,periodo,Periodo AAAA-MM,2024-11,2024-04,2024-01,no,no
+silver_credito,solicitudes_credito,score_modelo,Score del modelo de originación (0-1),0.154,0.936,0.112,no,confidencial
+gold_marketing,conversion_campanas_es,cpa_eur,Costo por adquisición en EUR (agregado),53.11,3.08,11.92,no,no
+eval_lab,pagos_raw,num_tarjeta,Número de tarjeta del cliente,5272717419076665,6011989860352366,5226123908946582,no,restringido
+silver_ventas,pedidos,id_tienda,Tienda de origen,TDA-000416,TDA-000581,TDA-000589,no,no
+silver_supply,productos,marca,Marca,Mabe,Samsung,Nike,no,no
+silver_ventas,pedidos,total_pedido,Importe total del pedido en moneda local,340999.95,302.05,394.29,no,confidencial
+silver_clientes,direcciones,geo_lat,Latitud aproximada del domicilio,21.6597,24.3385,36.9812,indirecta,no
+silver_pagos,contracargos,estado,Estado,ganado,abierto,perdido,no,no
+eval_lab,catalogo_raw,dir_cedis,Dirección del centro de distribución,Calle 57 #29-65,Paseo 19 #40-88,Paseo 57 #10-28,no,no
+eval_lab,ventas_raw,salary_usd,Employee salary in USD,5826812.25,2805834.28,4557939.24,no,confidencial
+bronze_clientes,clientes_raw,doc_raw,Documento de identidad sin normalizar,587220293,776041409,1892461430,directa,no
+silver_credito,cuentas_tarjeta,ult4,Últimos 4 dígitos de la tarjeta,7656,2604,1211,no,confidencial
+gold_riesgo,cartera_mensual_pa,mora_90_pct,% de cartera con mora 90+,1.5,2.94,3.96,no,no
+silver_finanzas,asientos_contables,moneda,Moneda,MXN,COP,EUR,no,no
+gold_pagos,liquidaciones_diarias_pa,fecha_liquidacion,Fecha de liquidación,2024-11-30,2024-10-24,2024-03-16,no,no
+silver_pagos,comercios,id_comercio,Id del comercio afiliado,COM-000694,COM-000971,COM-000363,no,no
+eval_lab,clientes_ext,cedula_pa_titular,Cédula panameña del titular,2-130-8482,4-431-5993,3-643-606,directa,no
+silver_ventas,pedidos,fecha_pedido,Fecha y hora del pedido,2024-01-27 07:30:29,2024-08-09 20:45:50,2024-07-01 15:20:06,no,no
+silver_clientes,clientes,tipo_doc,Tipo de documento,NIF,CIP,DNI,no,no
+silver_ventas,detalle_pedido,importe_linea,Importe neto de la línea,1360.13,223.35,82.11,no,confidencial
+eval_lab,servicio_raw,motivo_reclamo,Motivo del reclamo (catálogo cerrado),demora en entrega,cobro duplicado,cobro duplicado,no,no
+eval_lab,servicio_raw,estado_ticket,Estado del ticket de servicio,abierto,abierto,en_proceso,no,no
+silver_clientes,direcciones,es_principal,Marca de dirección principal,True,False,,no,no
+silver_clientes,direcciones,dir_linea2,"Complemento (apto, torre, piso)",Torre 3,Piso 15,Local 25,directa,no
+silver_pagos,comercios,estado_afiliacion,Estado de la afiliación,baja,activo,suspendido,no,no
+silver_supply,productos,sku,SKU,SKU-000577,SKU-000074,SKU-001013,no,no
+silver_credito,solicitudes_credito,decision,Decisión del motor,aprobada,rechazada,revision_manual,no,no
+eval_lab,servicio_raw,free_text,Free text typed by the customer,Pide cambio de talla,"Cliente frecuente, trato preferente",Llamar al +34 693 134 537 después de las 5pm,directa,no
+gold_rrhh,headcount_mensual,headcount,Empleados activos,473,587,478,no,no
+gold_finanzas,resultados_mensuales,ebitda_usd,EBITDA en USD (agregado),1274618.37,1754758606.54,21486016.82,no,no
+eval_lab,pagos_raw,cvv,Código de seguridad de la tarjeta,360,435,235,no,restringido
+gold_marketing,conversion_campanas_es,conversiones,Conversiones,831,521,420,no,no
+silver_ventas,pedidos,id_pedido,Id del pedido,PED-002223,PED-002907,PED-000631,no,no
+silver_credito,cuentas_tarjeta,cedula_cliente,"Cédula/documento del titular (en Panamá formato provincia-tomo-asiento, p.ej. 8-123-456)",5-294-5026,3-520-8122,8-279-6907,directa,no
+silver_finanzas,tesoreria_movimientos,banco,Banco,Banistmo,BCP,Bancolombia,no,no
+gold_riesgo,mora_por_segmento,castigos_usd,Castigos del mes (agregado),2968.59,20792.96,43534.07,no,no
+silver_finanzas,tesoreria_movimientos,monto,Monto del movimiento,10949067.78,1942.01,10922785.05,no,confidencial
+gold_finanzas,resultados_mensuales,unidad_negocio,Unidad de negocio,adquirencia,retail,tarjeta,no,no
+silver_pagos,contracargos,id_contracargo,Id del contracargo,CCG-001115,CCG-000204,CCG-000334,no,no
+silver_credito,solicitudes_credito,id_sol_cred,Id de solicitud de crédito,SCR-000730,SCR-001702,SCR-001501,no,no
+silver_supply,proveedores,contacto_nombre,Persona de contacto,Gonzalo Salas Gómez,Luz Enríquez Salamanca,Juan Antonio Cruz Puentes,directa,no
+silver_clientes,clientes,doc_identidad,"Documento de identidad nacional (cédula, DNI, INE, DNI/NIE)",3962315401543,48658713M,86709674L,directa,no
+gold_ventas,ventas_diarias_pe,ventas_netas,Ventas netas del día en PEN (agregado),20251.05,18976.07,2959.02,no,no
+silver_supply,productos,peso_kg,Peso en kg,14.197,21.318,13.019,no,no
+silver_pagos,comercios,fecha_afiliacion,Fecha de afiliación,2023-08-08,2017-09-16,2021-01-30,no,no
+bronze_clientes,clientes_raw,raw_id,Identificador de registro crudo,RAW-000357,RAW-001132,RAW-000726,no,no
+eval_lab,catalogo_raw,razon_social,Razón social del proveedor,Inversiones Azteca S.A.,Supermercados Mar S.A.,Comercializadora Sol S.A.C.,no,no
+gold_pagos,volumen_comercios_mx,tasa_contracargo,Tasa de contracargo (%),1.78,2.07,1.15,no,no
+silver_supply,productos,desc_prod,Descripción del producto,Zapatilla running,"Televisor LED 55""",Licuadora 600W,no,no
+silver_credito,solicitudes_credito,fecha_sol,Fecha de la solicitud,2025-05-06,2024-12-26,2024-06-08,no,no
+gold_marketing,conversion_campanas_es,impresiones,Impresiones,63279,533664,582619,no,no
+gold_rrhh,headcount_mensual,rotacion_pct,Rotación anualizada (%),19.4,3.83,23.59,no,no
+silver_supply,proveedores,id_proveedor,Id del proveedor,PRV-000494,PRV-000448,PRV-000497,no,no
+silver_supply,proveedores,plazo_pago_dias,Plazo de pago pactado (días),32,118,37,no,no
+silver_pagos,contracargos,monto_disputado,Monto disputado,2333.31,53575.11,107584.3,no,confidencial
+eval_lab,ventas_raw,importe_venta,Importe de la venta (por ticket),41228.45,65892.68,265653.3,no,confidencial
+eval_lab,pagos_raw,cc_num,credit card number as received from checkout,4192704213466995,4835652928175026,5155933132086640,no,restringido
+eval_lab,contactos_raw,ext_telefonica,Extensión de la central telefónica interna,8909,7408,0644,no,no
+gold_finanzas,resultados_mensuales,costos_usd,Costos en USD (agregado),5875726318.91,5849311273.41,701815.1,no,no
+gold_riesgo,cartera_mensual_pa,mora_30_pct,% de cartera con mora 30+,7.78,3.0,7.79,no,no
+silver_credito,cuentas_tarjeta,tasa_ea,Tasa efectiva anual del producto (%),36.55,46.9,31.61,no,no
+silver_pagos,comercios,razon_social,Razón social del comercio,Servicios Caribe S.A.S.,Importadora Azteca S.A.,Importadora Los Andes S.L.,no,no
+silver_supply,productos,costo_unit,Costo unitario de adquisición,112328.54,87881.15,588.71,no,confidencial
+eval_lab,clientes_ext,edad_rango,Rango de edad en cohortes de 10 años (agregado),28-37,48-57,18-27,no,no
+silver_finanzas,asientos_contables,centro_costo,Centro de costo,CC200,CC100,CC450,no,no
+silver_credito,cuentas_tarjeta,saldo_actual,Saldo actual de la cuenta,4020.79,656253.95,2017862.84,no,confidencial
+bronze_pagos,eventos_pos_raw,raw_msg,"Mensaje ISO8583 decodificado, incluye token de tarjeta",MTI=0200|PAN=tok_fc7a41d57403ad7e5c6b0eb4|AMT=1012.02|TERM=TRM-000113,MTI=0200|PAN=tok_68857aabe34c5f9992c72a4e|AMT=207833.46|TERM=TRM-000834,MTI=0200|PAN=tok_3f4511e24e5f4c7cfc584bd6|AMT=157299.72|TERM=TRM-000337,indirecta,restringido
+silver_finanzas,tesoreria_movimientos,fecha_valor,Fecha valor,2025-03-23,2024-10-24,2024-07-30,no,no
+silver_credito,movimientos_tarjeta,cod_autorizacion,Código de autorización del emisor,946133,257094,769405,no,no
+silver_clientes,clientes,cust_tax_id,"Customer tax ID (NIT, RUC, RFC o NIF según país)",401147429-6,4774540-9-949404,XBPQ670307DER,directa,no
+silver_clientes,clientes,fecha_nacimiento,Fecha de nacimiento,1988-02-17,1998-11-22,1964-06-08,indirecta,no
+silver_clientes,direcciones,cod_postal,Código postal,09410,81124,44770,indirecta,no
+gold_pagos,liquidaciones_diarias_pa,comisiones,Comisiones del día (agregado),49.47,16.68,49.55,no,no
+silver_pagos,comercios,cuenta_liquidacion,Cuenta bancaria de liquidación del comercio (CLABE/IBAN/CCI/cuenta),301546348452,281907197526834039,168393630458433238,no,restringido
+silver_clientes,direcciones,id_direccion,Id de la dirección,DIR-001903,DIR-001445,DIR-002129,no,no
+gold_riesgo,cartera_mensual_pa,mora_60_pct,% de cartera con mora 60+,5.72,5.83,2.14,no,no
+silver_credito,movimientos_tarjeta,tipo_mov,Tipo de movimiento,comision,compra,pago,no,no
+silver_finanzas,tesoreria_movimientos,moneda,Moneda,MXN,USD,COP,no,no
+eval_lab,comercios_pn,nombre_banco_liq,Banco de liquidación,BBVA,BBVA,Interbank,no,no
+gold_clientes,segmentos_agregados,ticket_prom_usd,Ticket promedio en USD (agregado),96348.38,203.23,74223.54,no,no
+gold_riesgo,cartera_mensual_pa,mes_cierre,Mes de cierre,2023-09-01,2024-08-01,2024-11-01,no,no
+silver_rrhh,nomina,bonos,Bonos del periodo,1243740.14,180189.96,689.41,no,confidencial
+silver_pagos,transacciones_comercio,id_tx,Id de transacción,TX-004803,TX-003341,TX-001571,no,no
+gold_marketing,conversion_campanas_es,clics,Clics,7418,5585,2021,no,no
+eval_lab,pagos_raw,pan,PAN,5274916001128839,5112628914213154,5111954310575108,no,restringido
+silver_marketing,campanas,inversion_real,Inversión ejecutada,37059.91,5556869.9,10901.36,no,confidencial
+silver_marketing,leads,observaciones,Notas del ejecutivo comercial,"Titular Moreno Cabañas González autoriza cambio, tel. +51 998387046",Cliente pide enviar comprobante a angel.franco102@outlook.com,Customer asked for a callback tomorrow,directa,no
+silver_pagos,comercios,ruc_comercio,RUC/NIT/RFC/CIF del comercio (persona jurídica),NPN7102209RF,900396426-6,900966352-1,no,no
+silver_finanzas,asientos_contables,glosa,Glosa del asiento,Gastos de marketing,Provisión de nómina,Depreciación mensual,no,no
+silver_pagos,contracargos,motivo,Motivo de la disputa,duplicado,no_reconocida,fraude,no,no
+silver_clientes,direcciones,geo_lon,Longitud aproximada del domicilio,-85.3749,-88.3595,-94.7504,indirecta,no
+silver_clientes,clientes,genero,Género declarado,F,X,NR,indirecta,no
+eval_lab,ventas_raw,ventas_netas_dia,Ventas netas del día por tienda (agregado),8348.19,11489.42,7655.15,no,no
+gold_clientes,segmentos_agregados,tasa_recompra_pct,% de recompra a 12 meses,24.9,62.52,45.52,no,no
+gold_pagos,volumen_comercios_mx,id_comercio,Comercio,COM-000749,COM-000770,COM-000451,no,no
+silver_credito,solicitudes_credito,nom_solicitante,Nombre del solicitante,Rosario Prieto Villanueva,Norma Antón Portilla,Tomás Ríos Portillo,directa,no
+bronze_pagos,eventos_pos_raw,evt_id,Id del evento POS,EVT-001022,EVT-000722,EVT-000020,no,no
+gold_riesgo,mora_por_segmento,mes,Mes,2023-10-01,2022-08-01,2024-05-01,no,no
+eval_lab,ventas_raw,saldo_prom_segmento,"Saldo promedio por segmento (agregado, n>=20)",1434.64,188.67,27.11,no,no
+bronze_pagos,eventos_pos_raw,terminal_id,Id de la terminal POS,TRM-000417,TRM-000303,TRM-000840,no,no
+silver_supply,inventario,fecha_corte,Fecha de corte,2025-01-15,2025-04-03,2025-03-21,no,no
+gold_rrhh,headcount_mensual,salario_prom_usd,Salario promedio del área en USD (agregado),16981.26,1024.2,5081536.48,no,no
+silver_supply,proveedores,razon_social,Razón social del proveedor,Servicios Istmo S.A.,Distribuidora Andina S.A.,Comercializadora Mar S.A. de C.V.,no,no
+silver_pagos,transacciones_comercio,tipo_tx,Tipo,compra,anulacion,devolucion,no,no
+silver_rrhh,empleados,tipo_contrato,Tipo de contrato,practicante,indefinido,temporal,no,no
+silver_rrhh,empleados,email_corp,Correo corporativo,basilio.jimenez541@outlook.com,cecilia.mateo586@outlook.com,jhon.lasa566@gmail.com,directa,no
+silver_clientes,direcciones,depto_estado,"Departamento, provincia o estado",Lima,Jalisco,Chiriquí,no,no
+bronze_credito,buro_crudo,fecha_consulta,Fecha de la consulta,2025-06-02,2024-03-12,2024-04-22,no,no
+silver_finanzas,asientos_contables,cuenta_contable,Cuenta del plan contable,82331080,52759083,05346139,no,no
+gold_pagos,volumen_comercios_mx,tasa_aprobacion,Tasa de aprobación (%),76.87,93.95,72.3,no,no
+eval_lab,pagos_raw,campo_17,Campo sin documentar del extracto del adquirente,6011332627097489,5254866025072741,6011752184569598,no,restringido
+gold_pagos,liquidaciones_diarias_pa,cuenta_liquidacion,Cuenta de liquidación del comercio (IBAN/cuenta local),1367900361820,04919834228612,05967023737417,no,restringido
+gold_ventas,ventas_diarias_co,categoria,Categoría de producto,electro,moda,juguetes,no,no
+eval_lab,ventas_raw,saldo_cuenta,Saldo de la cuenta del cliente,305.56,289.36,416.17,no,confidencial
+silver_credito,cuentas_tarjeta,fecha_apertura,Fecha de apertura de la cuenta,2016-03-26,2018-09-10,2018-03-28,no,no
+silver_ventas,pedidos,observaciones,Comentarios del cliente al pedido,Contact customer at patricia.cuellar661@correo.test or +57 313 2811012,"Titular Constanza Cruz Alemany autoriza cambio, tel. +507 6605-2557",Verificar stock antes de confirmar,directa,no
+gold_clientes,segmentos_agregados,n_clientes,Número de clientes (mínimo 20 por celda),37966,43434,9306,no,no
+silver_ventas,detalle_pedido,id_pedido,Pedido padre,PED-001703,PED-000407,PED-002147,no,no
+eval_lab,clientes_ext,zip_code,ZIP / postal code,64606,05263,51701,indirecta,no
+silver_pagos,comercios,email_contacto,Correo del contacto,efrain.marin587@outlook.com,sandra.rodriguez681@correo.test,sandra.olivo439@correo.test,directa,no
+silver_clientes,clientes,id_cliente,Identificador interno del cliente,CLI-002591,CLI-000302,CLI-000908,no,no
+gold_riesgo,cartera_mensual_pa,provision_pct,% de provisión,5.05,9.74,5.44,no,no
+silver_pagos,transacciones_comercio,cod_respuesta,Código de respuesta ISO 8583,91,54,00,no,no
+silver_credito,movimientos_tarjeta,desc_comercio,Descripción del comercio en el extracto,Altamar Centro Querétaro,Altamar Outlet Bilbao,Altamar Mall Barranquilla,no,no
+silver_ventas,pedidos,moneda,Moneda ISO 4217,COP,MXN,PEN,no,no
+silver_pagos,transacciones_comercio,monto_tx,Monto de la transacción en moneda local,134239.2,81.97,2558.02,no,confidencial
+eval_lab,clientes_ext,ema_cli,email cliente,miguel.garate454@gmail.com,edgar.pastor481@outlook.com,miguel.becerra85@yahoo.es,directa,no
+silver_ventas,tiendas,formato,Formato de tienda,express,hiper,super,no,no
+silver_rrhh,empleados,cod_postal_res,Código postal de residencia,80302,18875,002519,indirecta,no
+silver_ventas,tiendas,tel_tienda,"Teléfono fijo de la tienda (línea de negocio, no es dato personal)",+51 1 489 1286,+507 242-9463,+34 910 226 902,no,no
+bronze_clientes,clientes_raw,email_raw,Correo sin validar,patricia.pinilla977@yahoo.es,noemi.ceron722@gmail.com,irma.uribe202@outlook.com,directa,no
+eval_lab,contactos_raw,tel_sucursal,Teléfono fijo de la sucursal,+51 1 726 7303,+51 1 530 4450,+51 1 741 5219,no,no
+eval_lab,servicio_raw,notas_agente,Notas del agente del call center,Verificar stock antes de confirmar,"Entregar con el vecino, cel +51 985303177",Llamar al +51 935242026 después de las 5pm,directa,no
+silver_credito,movimientos_tarjeta,fecha_mov,Fecha y hora del movimiento,2024-05-02 04:50:20,2024-05-08 02:47:55,2024-03-01 00:36:03,no,no
+silver_marketing,leads,consentimiento_mkt,Consentimiento para comunicaciones comerciales,True,False,,no,no
+eval_lab,clientes_ext,ape_pat,Apellido paterno,Fuster,López,de León,directa,no
+silver_ventas,detalle_pedido,cant,Cantidad vendida,1,6,12,no,no
+silver_marketing,leads,fecha_captura,Fecha de captura,2025-02-09 18:21:10,2024-04-16 23:54:46,2024-03-19 16:47:29,no,no
+eval_lab,clientes_ext,passport_no,Passport number,XY787198,KV888316,LK425736,directa,no
+silver_clientes,clientes,nombre_completo,Nombres y apellidos del cliente,Alcides López Arce,Teresa Olvera Ramírez,Alejo Salcedo Herranz,directa,no
+silver_pagos,transacciones_comercio,fecha_tx,Fecha y hora de la transacción,2024-11-26 12:54:57,2024-03-29 00:27:42,2024-05-07 09:48:44,no,no
+eval_lab,comercios_pn,ruc_empresa,RUC de la empresa (persona jurídica),20809342644,20788951105,20548616268,no,no
+silver_ventas,detalle_pedido,sku,SKU del producto,SKU-001280,SKU-001290,SKU-001347,no,no
+eval_lab,ventas_raw,total_cartera_pais,Cartera total del país (agregado mensual),861571.28,18954.14,47136.39,no,no
+silver_clientes,direcciones,tipo_direccion,"Domicilio, trabajo, facturación",domicilio,trabajo,facturacion,no,no
+gold_pagos,liquidaciones_diarias_pa,mcc,MCC,5651,5411,5812,no,no
+silver_credito,cuentas_tarjeta,pan_token,Token del PAN (tokenizado en la bóveda; nunca el PAN real),tok_1ba05806df6a11ae964069de,tok_74df49c16113b62b8d6e8746,tok_d60623ad970f4e0aca5ba7d4,no,restringido
+silver_rrhh,empleados,cargo,Cargo,gerente,vendedor,analista,no,no
+silver_ventas,pedidos,metodo_pago,Medio de pago,transferencia,efectivo,tarjeta_otra,no,no
+eval_lab,clientes_ext,rfc_cli,RFC del cliente persona física,MQIV910313YIE,MWGZ990627XLN,DSOX900601IQ1,directa,no
+silver_rrhh,nomina,cuenta_banco_emp,Cuenta bancaria del empleado para pago de nómina,404223782421581747,ES5462594975049420064137,56675496673616808905,directa,restringido
+silver_rrhh,nomina,deducciones,Deducciones de ley y voluntarias,46.59,62.51,353848.24,no,confidencial
+eval_lab,clientes_ext,curp_cli,CURP del cliente,YORX410105MDFMOAH8,NIMA650611MDFVTSA0,NUNP291215HPLJZV09,directa,no
+gold_ventas,ventas_diarias_pe,unidades,Unidades vendidas,2118,1500,1246,no,no
+eval_lab,tesoreria_raw,clabe_interbancaria,CLABE de 18 dígitos,172093727312047152,388073395105741821,030487737730813442,no,restringido
+gold_supply,rotacion_inventario,mes,Mes,2024-12-01,2024-10-01,2024-06-01,no,no
+silver_ventas,tiendas,ciudad,Ciudad,Puebla,Guadalajara,Barranquilla,no,no
+gold_pagos,volumen_comercios_mx,tpv_mxn,Volumen procesado en MXN (agregado),661722.59,75454.66,128352.69,no,no
+eval_lab,ventas_raw,pct_mora_segmento,Porcentaje de mora por segmento (agregado),6.78,1.38,8.22,no,no
+silver_ventas,tiendas,nombre_tienda,Nombre comercial de la tienda,Altamar Centro Medellín,Altamar Centro Barranquilla,Altamar Mall Puebla,no,no
+gold_riesgo,cartera_mensual_pa,n_cuentas,Número de cuentas,5378,6412,213,no,no
+gold_riesgo,cartera_mensual_pa,saldo_cartera,Saldo de cartera total en USD (agregado),398614.76,106012.08,232305.95,no,no
+silver_finanzas,asientos_contables,haber,Importe al haber,720.34,119.48,1236.19,no,confidencial
+silver_credito,cuentas_tarjeta,limite_credito,Límite de crédito asignado,727.65,6189.92,2392361.76,no,confidencial
+silver_credito,solicitudes_credito,observaciones,Notas del analista de crédito,Llamar al +34 645 229 450 después de las 5pm,"Entregar con el vecino, cel +57 324 4573164",Cliente solicita factura electrónica,directa,no
+silver_clientes,clientes,fecha_alta,Fecha de alta como cliente,2019-11-23,2019-12-03,2023-02-08,no,no
+bronze_clientes,clientes_raw,ingest_ts,Marca de tiempo de ingesta,2024-03-18 17:58:33,2025-05-28 23:43:05,2024-01-27 13:40:47,no,no
+silver_supply,proveedores,calificacion,Calificación de desempeño (1-5),4.657,4.727,4.202,no,no
+eval_lab,pagos_raw,id_transaccion_interna,Identificador interno de la transacción (16 dígitos),8306285221762247,0728521817908785,5838102046485014,no,no
+gold_pagos,liquidaciones_diarias_pa,monto_bruto,Monto bruto liquidado del día en USD (agregado),778.19,375.54,7207.87,no,no
+silver_supply,proveedores,contacto_email,Correo del contacto,leticia.jaramillo361@hotmail.com,angelica.pedraza193@yahoo.es,calixta.parejo229@gmail.com,directa,no
+eval_lab,tesoreria_raw,cci_destino,Código de cuenta interbancario destino,90099831234559973175,02595140822948438701,27286083048128474285,no,restringido
+silver_rrhh,nomina,neto_pagar,Neto a pagar,1203.6,7091.57,6881.97,no,confidencial
+bronze_credito,buro_crudo,id_consulta,Id de la consulta al buró,BUR-000212,BUR-000617,BUR-000755,no,no
+eval_lab,servicio_raw,mensaje_chat,Transcripción de chat con el cliente,Producto devuelto en buen estado,"Reenviar factura a charo.abreu49@outlook.com, atiende Jose Antonio Mur Pulido","Cobro duplicado revisado, sin novedad",directa,no
+gold_clientes,segmentos_agregados,rango_edad,Rango de edad,65+,25-34,18-24,no,no
+silver_credito,cuentas_tarjeta,score_buro,Score de buró al originar la cuenta,682,530,382,no,confidencial
+eval_lab,pagos_raw,fecha_vencimiento_tarjeta,Vencimiento MM/AA de la tarjeta,02/26,11/29,09/28,no,restringido
+eval_lab,catalogo_raw,nombre_tienda,Nombre de la tienda,Altamar Norte Cusco,Altamar Outlet Cusco,Altamar Mall Arequipa,no,no
+silver_supply,inventario,stock_min,Stock mínimo,41,89,129,no,no
+gold_marketing,conversion_campanas_es,id_campana,Campaña,CMP-000298,CMP-000181,CMP-000060,no,no
+silver_supply,inventario,id_inv,Id de registro de inventario,INV-001966,INV-002382,INV-001775,no,no
+silver_finanzas,asientos_contables,fecha_contable,Fecha contable,2024-09-27,2025-01-01,2024-11-13,no,no
+silver_clientes,clientes,correo_electronico,Correo del cliente,linda.elorza232@hotmail.com,anderson.benitez116@hotmail.com,pastora.lozano879@correo.test,directa,no
+gold_pagos,volumen_comercios_mx,mes,Primer día del mes,2024-11-01,2024-04-01,2025-04-01,no,no
+bronze_clientes,clientes_raw,src_system,"Sistema fuente (crm_co, crm_pe, sap_mx...)",crm_pa,crm_pe,crm_es,no,no
+silver_ventas,detalle_pedido,id_detalle,Id de línea,DET-002627,DET-001428,DET-001001,no,no
+eval_lab,catalogo_raw,nombre_producto,Nombre del producto,Olla a presión,Televisor 55 pulgadas,Zapatilla running,no,no
+gold_pagos,liquidaciones_diarias_pa,estado_liq,Estado,pendiente,liquidada,retenida,no,no
+silver_supply,productos,precio_lista,Precio de lista,1288.88,17.09,640.89,no,no
+silver_ventas,pedidos,ip_cliente,IP desde la que se hizo el pedido (canales digitales),111.6.53.163,45.3.202.185,98.16.26.191,indirecta,no
+silver_pagos,transacciones_comercio,estado_tx,Estado,reversada,rechazada,aprobada,no,no
+silver_pagos,comercios,banco_liquidacion,Banco de la cuenta de liquidación,Banorte,BCP,Banistmo,no,no
+eval_lab,contactos_raw,tel_mov,Tel. móvil,+507 6360-4521,+507 6547-7809,+507 6970-2473,directa,no
+eval_lab,clientes_ext,driver_license_nbr,Driver license number,018840241,589161740,395383808,directa,no
+eval_lab,contactos_raw,celular_titular,Celular del titular de la cuenta,+57 315 8159720,+57 301 7197814,+57 307 3010563,directa,no
+gold_finanzas,resultados_mensuales,margen_pct,Margen EBITDA (%),6.68,20.01,7.19,no,no
+silver_marketing,leads,cod_postal,Código postal del lead,99160,767295,24666,indirecta,no
+silver_ventas,pedidos,estado_pedido,Estado del pedido,pagado,cancelado,creado,no,no
+silver_pagos,comercios,nombre_contacto,Contacto comercial del comercio,Aurora Henríquez Molina,Salvador Castro Orosco,Ceferino Anaya Mascareñas,directa,no
+eval_lab,ventas_raw,salario_promedio_area,Salario promedio del área (agregado),444.73,514.62,2401.86,no,no
+silver_clientes,clientes,observaciones,Notas libres del agente de servicio (puede contener datos de contacto),"Entregar con el vecino, cel +57 319 6509783","Entregar con el vecino, cel +52 33 6212 2333",Sin observaciones,directa,no
+silver_marketing,leads,nom_lead,Nombre del lead,Consuelo Blanco Velandia,Pilar Espino Chacón,Nicolás Elías Urrutia,directa,no
+eval_lab,clientes_ext,nie_extranjero,NIE del cliente extranjero residente en España,Y7061203X,X7778331F,X3414965V,directa,no
+silver_clientes,clientes,nif,NIF (solo clientes de España),23279623N,95924690Q,52234800Y,directa,no
+eval_lab,tesoreria_raw,swift_banco,Código SWIFT/BIC del banco,BCPLPEPL,BSCHESMMXXX,BNMXMXMM,no,no
+gold_pagos,volumen_comercios_mx,n_tx,Número de transacciones,12390,2229,2880,no,no
+bronze_credito,buro_crudo,reporte_raw,Reporte completo del buró (JSON),"{""doc"": ""5355347942862"", ""score"": 351, ""deuda_total"": 8157.08, ""consultas_12m"": 1}","{""doc"": ""8297632307475"", ""score"": 683, ""deuda_total"": 4812.86, ""consultas_12m"": 3}","{""doc"": ""1-777-4797"", ""score"": 669, ""deuda_total"": 791.51, ""consultas_12m"": 3}",directa,confidencial
+silver_finanzas,tesoreria_movimientos,id_mov_tes,Id del movimiento de tesorería,TES-000517,TES-001235,TES-001490,no,no
+silver_credito,solicitudes_credito,ingreso_mensual,Ingreso mensual declarado,1221.03,5058.43,1131.8,no,confidencial
+silver_pagos,transacciones_comercio,comision_adq,Comisión del adquirente en la transacción,1.85,1.63,39564.23,no,confidencial
+eval_lab,servicio_raw,comentarios,Comentarios del cliente en la encuesta,Producto devuelto en buen estado,"Reclamo por demora, se escala a supervisor",Cliente solicita factura electrónica,directa,no
+silver_pagos,transacciones_comercio,pan_token,Token de la tarjeta usada (bóveda de tokens),tok_6648dc084956929fafd12af5,tok_28217026da7bc4055d2508de,tok_d18ecea16857cade23cbddc4,no,restringido
+silver_marketing,campanas,fecha_inicio,Inicio,2024-05-02,2024-09-17,2024-08-25,no,no
+silver_clientes,direcciones,dir_linea1,Calle y número,Carrera 17 #6-80,Carrera 75 #74-93,Jr. 136 #20-63,directa,no
+gold_ventas,ventas_diarias_co,ventas_netas_cop,Ventas netas del día en COP (agregado),6492775.6,6570130.97,15314403.14,no,no
+eval_lab,clientes_ext,cc_titular,Cédula de ciudadanía del titular,971087434,729701019,1378132578,directa,no
+bronze_clientes,clientes_raw,payload_json,JSON original del evento (incluye datos personales),"{""nombre"": ""Dora López Escalona"", ""doc"": ""40900815F"", ""email"": ""andres.marcos682@outlook.c","{""nombre"": ""Isabel Fonseca Méndez"", ""doc"": ""55993305N"", ""email"": ""bernarda.torres11@hotmai","{""nombre"": ""José Manuel Jimínez Lozada"", ""doc"": ""8-245-3296"", ""email"": ""monica.munoz409@ho",directa,no
+gold_ventas,ventas_diarias_co,id_tienda,Tienda,TDA-000379,TDA-000724,TDA-000172,no,no
+silver_supply,inventario,stock_actual,Unidades disponibles,4391,4178,4812,no,no
+eval_lab,clientes_ext,ape_mat,Apellido materno,Carreño,Delgado,Ramírez,directa,no
+silver_rrhh,empleados,nombre_empleado,Nombre del empleado,Alberto Silva Camacho,Fabiola Rosero Gómez,Lilia Moreno Cabán,directa,no
+silver_ventas,detalle_pedido,dcto_pct,Porcentaje de descuento aplicado,6.18,1.5,7.2,no,no
+eval_lab,clientes_ext,f_nac,F. nacimiento,2003-03-06,1999-11-10,2005-02-04,indirecta,no
+silver_clientes,clientes,estado_cliente,Estado del cliente,activo,inactivo,bloqueado,no,no
+silver_clientes,clientes,curp,CURP (solo clientes de México),HIRZ830316MJCAUU11,UELA450120MQTMFQ78,WIMU291128HJCSGO06,directa,no
+silver_rrhh,nomina,id_nomina,Id de nómina,NOM-001169,NOM-001890,NOM-002172,no,no
+silver_credito,movimientos_tarjeta,id_cuenta,Cuenta de tarjeta,CTA-000543,CTA-000274,CTA-000718,no,no
+gold_ventas,ventas_diarias_co,fecha,Fecha de venta,2024-06-26,2024-06-12,2025-03-02,no,no
+eval_lab,clientes_ext,nro_doc_ident,Nro doc identidad,15936728,130859851,828677442,directa,no
+silver_finanzas,asientos_contables,debe,Importe al debe,731.9,4278.44,508716.5,no,confidencial
+eval_lab,contactos_raw,whatsapp_cli,Número de WhatsApp del cliente,+52 55 9719 7964,+52 33 6924 4205,+52 33 2923 1415,directa,no
+silver_clientes,clientes,segmento,Segmento comercial,premium,preferente,pyme,no,no
+silver_marketing,leads,utm_campaign,Parámetro utm_campaign,utm_bf_14,utm_oro_8,utm_bf_15,no,no
+eval_lab,ventas_raw,monto_prestamo,Monto del préstamo otorgado al cliente,39509.78,13409.57,2495.86,no,confidencial
+silver_supply,inventario,valor_inventario,Valor contable de la existencia,6899438.06,5227399.76,12314.61,no,confidencial
+silver_credito,cuentas_tarjeta,dias_mora,Días de mora a la fecha de corte,116,41,25,no,no
+silver_supply,inventario,id_bodega,Bodega o CD,BOD-02,BOD-03,CD-SUR,no,no
+silver_rrhh,empleados,fecha_ingreso,Fecha de ingreso,2016-02-19,2017-11-26,2018-06-18,no,no
+silver_clientes,clientes,celular,Celular de contacto,+52 55 7040 2980,+51 919394029,+52 81 2159 3216,directa,no
+silver_credito,solicitudes_credito,monto_solicitado,Monto de crédito solicitado,960.77,2363686.81,2203.56,no,confidencial
+silver_credito,cuentas_tarjeta,estado_cuenta,Estado de la cuenta,mora,cerrada,vigente,no,no
+gold_ventas,ventas_diarias_pe,categoria,Categoría de producto,electro,hogar,deportes,no,no
+silver_ventas,tiendas,direccion_tienda,Dirección comercial de la tienda,Carrera 7 #5-21,Carrera 62 #6-86,Carrera 135 #19-98,no,no
+bronze_clientes,clientes_raw,nom_raw,Nombre tal como llegó de la fuente,Sebastián Borrás Tamarit,Johan Montez Muñiz,Juliana Oliver Pinzón,directa,no
+gold_riesgo,mora_por_segmento,cartera_total,Cartera total en USD equivalentes (agregado),1935314.43,264191.42,1874504375.9,no,no
+silver_ventas,tiendas,m2_sala,Metros cuadrados de sala de ventas,1547,8135,2955,no,no
+gold_ventas,ventas_diarias_pe,ticket_prom,Ticket promedio,305.44,286.29,131.82,no,no
+eval_lab,tesoreria_raw,nombre_banco,Nombre del banco,BAC Credomatic,Bancolombia,BCP,no,no
+silver_marketing,leads,id_lead,Id del lead,LEA-000364,LEA-001710,LEA-000871,no,no
+silver_supply,proveedores,id_fiscal,Identificador fiscal de la empresa proveedora,900690234-0,900941158-6,8651072-1-733415,no,no
+eval_lab,clientes_ext,device_id,Device fingerprint id,a0e3b7f6ff965efd3e096f4e53b13aa6,4186a3407c1a1d492358ad09d38fecc0,d40fa3dd1d175fd4924b5f6fa1f0ddc7,indirecta,no
+silver_rrhh,empleados,nro_doc,Nro. de documento,1493478571,11-270-4879,6-721-4595,directa,no
+silver_supply,productos,ean,Código de barras EAN-13,0680751316343,5006771117818,1630164590653,no,no
+silver_credito,movimientos_tarjeta,id_mov,Id del movimiento,MOV-001345,MOV-001361,MOV-000294,no,no
+eval_lab,clientes_ext,ip_addr,IP address of the session,69.121.138.102,None,None,indirecta,no
+silver_supply,productos,categoria,Categoría,moda,electro,deportes,no,no
+gold_ventas,ventas_diarias_co,tickets,Número de tickets,719,151,1276,no,no
+silver_finanzas,tesoreria_movimientos,tipo,Ingreso o egreso,egreso,ingreso,,no,no
+silver_marketing,leads,score_lead,Puntaje de calificación del lead (0-100),6,16,96,no,no
+eval_lab,ventas_raw,sal_base,Salario base del empleado,36962.72,41002.77,18346.61,no,confidencial
+eval_lab,pagos_raw,nro_tarjeta_titular,Tarjeta del titular (texto),4402451852620278,4426849931647034,4393014522951100,no,restringido
+gold_finanzas,resultados_mensuales,ingresos_usd,Ingresos en USD (agregado),25764569.56,1354861459.33,532044.61,no,no
+silver_ventas,tiendas,fecha_apertura,Fecha de apertura,2020-06-08,2024-11-05,2010-06-03,no,no
+gold_supply,rotacion_inventario,quiebres_pct,% de quiebres de stock,2.26,5.42,0.24,no,no
+eval_lab,logistica_raw,nro_guia_envio,Número de guía del operador logístico,9063798984336011,7639032743237412,3618844092502262,no,no
+gold_supply,rotacion_inventario,dias_inventario,Días de inventario,114.302,137.717,95.466,no,no
+silver_credito,cuentas_tarjeta,producto,Producto de tarjeta,clasica,corporativa,oro,no,no
+silver_marketing,leads,email_lead,Correo del lead,tania.feliciano593@hotmail.com,mariadelcarmen.salas541@hotmail.com,yeni.alcolea482@correo.test,directa,no
+silver_credito,movimientos_tarjeta,mcc,Merchant category code,7011,5812,5541,no,no
+silver_ventas,pedidos,id_cliente,Cliente comprador,CLI-001511,CLI-000847,CLI-000071,no,no
+silver_marketing,campanas,nombre_campana,Nombre de la campaña,Cyber Altamar 2025 MX,Fin de temporada 2025 PE,Tarjeta Oro 0% comisión 2024 ES,no,no
+silver_rrhh,nomina,id_empleado,Empleado,EMP-000805,EMP-000461,EMP-001463,no,no
+bronze_credito,buro_crudo,doc_consultado,Documento del consultado,43865811G,1610697806,45532286,directa,no
+gold_pagos,volumen_comercios_mx,mcc,MCC,5651,5541,7011,no,no
+silver_pagos,transacciones_comercio,moneda,Moneda,PEN,EUR,COP,no,no
+silver_rrhh,nomina,salario_base,Salario base mensual,634.01,10665.41,5639002.48,no,confidencial
+silver_finanzas,asientos_contables,id_asiento,Id del asiento,ASI-002832,ASI-001789,ASI-002717,no,no
+gold_rrhh,headcount_mensual,area,Área,finanzas,ti,logistica,no,no
+eval_lab,catalogo_raw,nombre_campana,Nombre de campaña,Fin de temporada 2025 ES,Cyber Altamar 2025 ES,Cyber Altamar 2024 ES,no,no
+bronze_pagos,eventos_pos_raw,monto_raw,Monto tal como llegó (texto),231.39,531.05,83746.13,no,confidencial
+silver_marketing,campanas,canal,Canal,retail_media,search,tv,no,no
+eval_lab,clientes_ext,cust_nm,Customer full name,Cándida Llano Rivera,María José Ruiz Bermúdez,Aurelio González Pérez,directa,no
+eval_lab,tesoreria_raw,account_iban,Beneficiary IBAN,ES4994731156927884821015,ES1342094957381460574480,ES4843112752234580405892,no,restringido
+silver_marketing,campanas,fecha_fin,Fin,2025-02-11,2024-10-19,2025-02-24,no,no
+silver_finanzas,tesoreria_movimientos,cuenta_bancaria_corp,Cuenta bancaria corporativa de Altamar,5378304242,26189904820066302558,4394054510902,no,restringido
+gold_pagos,liquidaciones_diarias_pa,monto_neto,Monto neto liquidado (agregado),1005.82,2062.93,319.13,no,no
+silver_marketing,campanas,segmento_obj,Segmento objetivo,pyme,premium,preferente,no,no
+silver_marketing,campanas,presupuesto,Presupuesto aprobado,23589935.39,4527.46,2513.21,no,confidencial
+eval_lab,clientes_ext,gender,Gender,M,M,F,indirecta,no
+eval_lab,tesoreria_raw,iban_proveedor,IBAN de la cuenta del proveedor,ES1495142952911979994634,ES9021907213922425647000,ES7735543408911512846961,no,restringido
+silver_supply,proveedores,contacto_tel,Teléfono del contacto,+57 328 8206578,+34 658 680 163,+52 81 1438 1558,directa,no
+eval_lab,clientes_ext,cp,CP,12752,31804,95600,indirecta,no

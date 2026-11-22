@@ -1,0 +1,24 @@
+# Golden set (casos de un turno) con Promptfoo. Los casos multi-turno y de clasificación los cubre run_golden.py.
+#   cd evals && npx promptfoo@latest eval -c promptfooconfig.yaml
+# Requiere agent_api en AGENT_API_URL (por defecto http://localhost:8080) y AGENT_API_TOKEN.
+description: Data Steward Agent - golden set (un turno)
+prompts:
+  - "{{mensaje}}"
+providers:
+  - id: http
+    label: agent_api /v1/chat
+    config:
+      url: "{{ env.AGENT_API_URL | default('http://localhost:8080') }}/v1/chat"
+      method: POST
+      headers:
+        Content-Type: application/json
+        X-Service-Token: "{{ env.AGENT_API_TOKEN }}"
+        X-Steward-User: "{{ persona }}"
+      body:
+        session_id: "promptfoo-{{ id }}"
+        usuario: "{{ persona }}"
+        mensaje: "{{ mensaje }}"
+      transformResponse: file://promptfoo_transform.js
+      timeout: 120000
+tests: file://golden/gen_promptfoo_tests.py:generate_tests
+outputPath: reports/promptfoo-golden.json

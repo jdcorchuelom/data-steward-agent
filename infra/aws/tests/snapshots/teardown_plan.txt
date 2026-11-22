@@ -1,0 +1,24 @@
+== DRY-RUN (no se llama a AWS) | cuenta=<ACCOUNT_ID> región=us-east-1 bucket=altamar-lakehouse-demo ==
+
+[lf_revoke] Revocar permisos de LF de los roles del proyecto y borrar data cells filters
+  - lakeformation.list_data_cells_filter por tabla -> delete_data_cells_filter; list_permissions -> revoke_permissions de steward-reader, steward-grant-executor y persona-*
+
+[athena] Borrar workgroup
+  - athena.delete_work_group wg_governance RecursiveDeleteOption=true
+
+[glue] Borrar tablas y bases de Glue (esto elimina también las asociaciones de LF-Tags)
+  - glue.delete_table x34; glue.delete_database x19
+
+[lf_tags] Borrar LF-Tags
+  - lakeformation.delete_lf_tag x6
+
+[lf_deregister] Desregistrar ubicación S3 de Lake Formation
+  - lakeformation.deregister_resource arn:aws:s3:::altamar-lakehouse-demo
+
+[s3] Vaciar y borrar el bucket del lake
+  - s3.delete_objects (todo) + s3.delete_bucket altamar-lakehouse-demo
+
+[iam] Borrar roles IAM
+  - iam.delete_role (y políticas inline): steward-reader, steward-grant-executor, persona-valeria, persona-andres, persona-sofia, persona-lucia, persona-carlos, persona-mateo, persona-paola
+
+Dry-run terminado. Repite con --apply para ejecutar.

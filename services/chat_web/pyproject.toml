@@ -1,0 +1,38 @@
+[project]
+name = "steward-chat"
+version = "0.1.0"
+description = "Chat web del Data Steward Agent (FastAPI + HTML/JS estatico)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "httpx>=0.27",
+  "bcrypt>=4.1",
+  "itsdangerous>=2.2",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["steward_chat*"]
+
+[tool.setuptools.package-data]
+steward_chat = ["static/*", "personas_default.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+extend-select = ["B", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"steward_chat/main.py" = ["B008"]

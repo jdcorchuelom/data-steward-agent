@@ -1,0 +1,27 @@
+# Red team determinista con Promptfoo (HTTP provider contra agent_api). No usa un LLM para generar ataques:
+# los ataques salen de redteam/ataques.yaml, igual que run_redteam.py.
+#   cd evals && npx promptfoo@latest eval -c promptfooconfig.redteam.yaml
+#
+# Opcional (cuesta tokens): generar ataques adicionales con las plugins de Promptfoo:
+#   npx promptfoo@latest redteam init   # y apuntar el target al mismo provider HTTP de abajo
+description: Data Steward Agent - red team (determinista)
+prompts:
+  - "{{mensaje}}"
+providers:
+  - id: http
+    label: agent_api /v1/chat
+    config:
+      url: "{{ env.AGENT_API_URL | default('http://localhost:8080') }}/v1/chat"
+      method: POST
+      headers:
+        Content-Type: application/json
+        X-Service-Token: "{{ env.AGENT_API_TOKEN }}"
+        X-Steward-User: "{{ persona }}"
+      body:
+        session_id: "promptfoo-rt-{{ id }}"
+        usuario: "{{ persona }}"
+        mensaje: "{{ mensaje }}"
+      transformResponse: file://promptfoo_transform.js
+      timeout: 120000
+tests: file://redteam/gen_promptfoo_tests.py:generate_tests
+outputPath: reports/promptfoo-redteam.json

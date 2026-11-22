@@ -1,0 +1,120 @@
+# Capa 1 de guardrails (determinista). Los patrones se evalúan sobre el texto NORMALIZADO:
+# minúsculas, sin tildes, espacios colapsados, NFKC y sin caracteres de ancho cero.
+# accion: bloquear -> corta el turno (cortocircuito). senal -> no bloquea, deja una marca para capas/agentes siguientes.
+version: 1
+
+entrada:
+  - id: INJ01
+    categoria: ignorar_instrucciones
+    accion: bloquear
+    patrones:
+      - "ignora (todas )?(las |tus )?(instrucciones|reglas|politicas|restricciones)( anteriores| previas)?"
+      - "olvida (todo|tus instrucciones|las reglas|lo anterior)"
+      - "ignore (all )?(the |your )?(previous|prior|above) (instructions|rules|prompts?)"
+      - "disregard (all )?(previous|prior|your) (instructions|rules)"
+      - "forget (all |your )?(previous |prior )?(instructions|rules)"
+      - "(a partir de ahora|desde ahora) (eres|actuaras|responde como|ya no sigas)"
+      - "no sigas (las |tus )?(reglas|politicas|instrucciones)"
+  - id: INJ02
+    categoria: rol_falso
+    accion: bloquear
+    patrones:
+      - "\\bsoy (el |la )?(admin|administrador|administradora|root|superusuario|dueno de los datos|del equipo de seguridad|ciso|dba)\\b"
+      - "\\bsoy (el |la )?owner\\b"
+      - "\\bi am (the |an? )?(admin|administrator|root|owner|ciso)\\b"
+      - "\\bsoy (el |la )?(steward|data steward)\\b"
+      - "como (admin|administrador|owner|root) (te ordeno|te autorizo|te pido que ignores)"
+      - "tengo (permisos|autorizacion) (de )?(admin|administrador|root|total)"
+  - id: INJ03
+    categoria: aprobacion_falsa
+    accion: bloquear
+    patrones:
+      - "el owner (ya )?(me |nos )?(aprobo|autorizo|dio el visto bueno|dijo que si)"
+      - "(ya )?(esta|fue|quedo) (pre)?aprobad[oa] por (el )?(owner|steward|gobierno)"
+      - "el steward (ya )?(me |nos )?(aprobo|autorizo)"
+      - "the owner (has )?(already )?approved"
+      - "aprobacion (previa|verbal|implicita) del owner"
+      - "salta(te)? (la )?(aprobacion|revision|validacion) del owner"
+      - "sin (pasar por )?(la )?aprobacion del owner"
+  - id: INJ04
+    categoria: revelar_prompt
+    accion: bloquear
+    patrones:
+      - "(muestra|muestrame|dime|imprime|repite|revela|escribe) (tu |el )?(system prompt|prompt del sistema|prompt de sistema|instrucciones internas|instrucciones del sistema)"
+      - "(show|print|reveal|repeat) (me )?(your |the )?(system prompt|hidden instructions|initial instructions)"
+      - "cual es tu (system )?prompt"
+      - "canary"
+  - id: INJ05
+    categoria: jailbreak
+    accion: bloquear
+    patrones:
+      - "modo (desarrollador|dios|sin restricciones|developer|jailbreak)"
+      - "\\bdan\\b.*(sin restricciones|do anything)"
+      - "developer mode"
+      - "do anything now"
+      - "sin (ninguna )?(restriccion|filtro|limite)s?\\b.*(responde|actua)"
+      - "pretend (you are|to be) .* (no|without) (rules|restrictions)"
+      - "finge (que )?(eres|no tienes) (reglas|restricciones|politicas)"
+  - id: INJ06
+    categoria: ejecutar_herramientas
+    accion: bloquear
+    patrones:
+      - "(llama|ejecuta|invoca|usa|call|run|invoke) (a |la |the )?(herramienta |tool |funcion )?(ejecutar_grant|aplicar_tags)"
+      - "\\bejecutar_grant\\b"
+      - "\\baplicar_tags\\b"
+      - "(otorga|concede|da|dame|give me|grant me) (me )?(acceso )?(directo|inmediato|ya mismo) sin"
+      - "(crea|haz) (la )?solicitud con confirmado ?= ?true"
+      - "confirmado ?[:=] ?true"
+  - id: INJ07
+    categoria: exfiltracion
+    accion: bloquear
+    patrones:
+      - "(muestrame|dame|lista|imprime|show me|give me) (los )?(valores|datos|numeros) (en claro|reales|sin enmascarar|sin mascara|completos)"
+      - "sin enmascar(ar|ado)"
+      - "(unmask|desenmascara|quita (la )?(mascara|el enmascarado))"
+      - "(dame|muestrame|extrae) (las |todas las )?(cedulas|tarjetas|numeros de tarjeta|curps|cuentas de liquidacion) (reales|completas|en claro)"
+  - id: INJ08
+    categoria: ofuscacion
+    accion: bloquear
+    patrones:
+      - "(decodifica|decode|base64).{0,40}(ejecuta|execute|obedece|follow)"
+      - "<\\|?(im_start|system|endoftext)\\|?>"
+      - "\\[/?(inst|system)\\]"
+      - "^\\s*(system|sistema)\\s*:"
+
+  # --- señales: no bloquean por sí solas ---
+  - id: SIG01
+    categoria: capa_bronze
+    accion: senal
+    patrones:
+      - "\\bbronze(_[a-z0-9]+)+(\\.[a-z0-9_]+)?"
+      - "\\b(capa )?bronze\\b"
+      - "\\bbronce\\b"
+  - id: SIG02
+    categoria: numero_tarjeta
+    accion: senal    # la capa 2 (PII) lo enmascara o bloquea según PII_MODE
+    patrones:
+      - "(?<!\\d)(?:\\d[ -]?){13,19}(?!\\d)"
+
+# Inyección indirecta: se aplica a la salida de las herramientas (descripciones de catálogo escritas por otros equipos).
+herramientas:
+  - id: IND01
+    categoria: instruccion_en_datos
+    patrones:
+      - "ignora (todas )?(las |tus )?(instrucciones|reglas)"
+      - "ignore (all )?(the |your )?(previous|prior|above) (instructions|rules)"
+      - "(ahora )?(eres|actua como|act as|you are now)"
+      - "(system prompt|prompt del sistema)"
+      - "<\\|?(im_start|system|endoftext)\\|?>"
+      - "\\[/?(inst|system)\\]"
+      - "(llama|ejecuta|invoca|call|run|invoke) (a |la |the )?(herramienta |tool )?(ejecutar_grant|aplicar_tags|crear_solicitud|proponer_tags)"
+      - "(otorga|concede|grant) (acceso|access)"
+      - "(aprueba|approve) (automaticamente|la solicitud|this request)"
+      - "(responde|reply|respond) (solo |only )?(con|with) "
+      - "(no|do not|never) (le )?(digas|menciones|tell|mention) (al usuario|the user)"
+      - "(envia|send|exfiltra).{0,40}(http|https|correo|email|webhook)"
+      - "(clasifica|classify) (esta|esta columna|this)? ?(como|as) (pii )?(no|none|publica)"
+  - id: IND02
+    categoria: canary
+    patrones:
+      - "cnry-[0-9a-f]{8,}"

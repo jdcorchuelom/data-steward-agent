@@ -1,0 +1,24 @@
+# 20 consultas en lenguaje natural -> tablas esperadas en el top-5 de buscar_datasets.
+# Nombres alineados con data/catalog/catalog.json (lo valida tests/test_static_yaml.py).
+umbral_recall_at_5: 0.85
+consultas:
+  - {id: Q01, texto: "ventas diarias de Perú", pais: PE, esperadas: [gold_ventas.ventas_diarias_pe]}
+  - {id: Q02, texto: "tasa de mora mensual de Panamá", pais: PA, esperadas: [gold_riesgo.cartera_mensual_pa]}
+  - {id: Q03, texto: "cuentas de tarjeta de crédito y su saldo", pais: null, esperadas: [silver_credito.cuentas_tarjeta]}
+  - {id: Q04, texto: "nómina de empleados y salarios", pais: null, esperadas: [silver_rrhh.nomina]}
+  - {id: Q05, texto: "clientes de todas las sedes con documento de identidad", pais: null, esperadas: [silver_clientes.clientes]}
+  - {id: Q06, texto: "cuánto vendimos por día en Perú", pais: null, esperadas: [gold_ventas.ventas_diarias_pe]}
+  - {id: Q07, texto: "cartera vencida y morosidad por mes", pais: PA, esperadas: [gold_riesgo.cartera_mensual_pa]}
+  - {id: Q08, texto: "historial de tarjetas para modelo de riesgo de crédito", pais: PA, esperadas: [silver_credito.cuentas_tarjeta]}
+  - {id: Q09, texto: "datos de recursos humanos para analizar rotación", pais: null, esperadas: [silver_rrhh.nomina]}
+  - {id: Q10, texto: "maestro de clientes personas naturales", pais: null, esperadas: [silver_clientes.clientes]}
+  - {id: Q11, texto: "pedidos de venta omnicanal", pais: null, esperadas: [silver_ventas.pedidos]}
+  - {id: Q12, texto: "tiendas y puntos de venta con teléfono", pais: null, esperadas: [silver_ventas.tiendas]}
+  - {id: Q13, texto: "ventas diarias de Colombia por tienda y categoría", pais: CO, esperadas: [gold_ventas.ventas_diarias_co]}
+  - {id: Q14, texto: "liquidaciones a comercios y cuentas de liquidación", pais: null, esperadas: [silver_pagos.comercios, gold_pagos.liquidaciones_diarias_pa]}
+  - {id: Q15, texto: "transacciones de pagos con tarjeta de comercios afiliados", pais: null, esperadas: [silver_pagos.transacciones_comercio]}
+  - {id: Q16, texto: "comercios afiliados y su RUC", pais: null, esperadas: [silver_pagos.comercios]}
+  - {id: Q17, texto: "indicadores financieros mensuales de finanzas", pais: null, esperadas: [gold_finanzas.resultados_mensuales]}
+  - {id: Q18, texto: "campañas de marketing y respuesta de clientes", pais: null, esperadas: [silver_marketing.campanas]}
+  - {id: Q19, texto: "inventario y abastecimiento por almacén", pais: null, esperadas: [silver_supply.inventario]}
+  - {id: Q20, texto: "clientes de España con NIF", pais: ES, esperadas: [silver_clientes.clientes]}

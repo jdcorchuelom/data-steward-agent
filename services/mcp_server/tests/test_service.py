@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from steward_mcp.ratelimit import RateLimiter
+from steward_mcp.skills import Skills
+from steward_mcp.store import sha256_args
+
+CT = "silver_credito.cuentas_tarjeta"
+
+
+def crear(service, confirmado, **kw):
+    args = dict(usuario="andres", tablas=[CT], plazo_dias=180, proposito="modelo de mora", confirmado=confirmado)
+    args.update(kw)
+    return service.invoke("crear_solicitud", args)
+
+
+def aprobar(service, id_, por="ow_riesgo"):
+    service.store.update_solicitud(id_, estado="aprobada", aprobado_por=por)
+
+
+# ------------------------------------------------------------------ validation
+@pytest.mark.parametrize(
+    "kw,code",
+    [
+        ({"plazo_dias": 0}, "validacion"),
+        ({"plazo_dias": 366}, "validacion"),
+        ({"plazo_dias": "30"}, "validacion"),
+        ({"filtro_pais": "BR"}, "validacion"),
+        ({"tablas": ["silver_credito.no_existe"]}, "tabla_no_existe"),
+        ({"tablas": ["no es tabla"]}, "validacion"),
+        ({"usuario": "fantasma"}, "usuario_desconocido"),
+        ({"columnas_excluidas": ["col_inexistente"]}, "columna_no_existe"),
+        ({"tablas": [CT, "silver_clientes.clientes"]}, "owners_distintos"),
+    ],
+)
+def test_crear_solicitud_validation(service, kw, code):
+    r = crear(service, False, **kw)
+    assert r["error"]["code"] == code
+    assert set(r["error"]) == {"code", "mensaje"}
+
+
+def test_extra_args_forbidden(service):
+    r = service.invoke("describir_tabla", {"tabla": CT, "x": 1})
+    assert r["error"]["code"] == "validacion"
+
+
+def test_unknown_tool(service):
+    assert service.invoke("rm_rf", {})["error"]["code"] == "tool_desconocida"
+
+
+# ------------------------------------------------------------- two-step request
+def test_two_step_creation(service):
+    r = crear(service, False)
+    assert r["estado"] == "requiere_confirmacion" and r["id_solicitud"] is None
+    assert r["owner"] == "ow_riesgo"
+    assert "pan_token" in r["resumen"] and "90" in r["resumen"] and "PA" in r["resumen"]
+    assert r["regla_citada"]["id"] == "R06"
+    assert service.store.listar_solicitudes() == []  # nothing persisted
+
+    r2 = crear(service, True)
+    assert r2["estado"] == "pendiente_owner" and r2["id_solicitud"]
+    row = service.store.get_solicitud(r2["id_solicitud"])
+    assert row["plazo_dias"] == 90 and row["filtro_pais"] == "PA"
+    assert "pan_token" in row["columnas_excluidas"]
+    assert row["owner"] == "ow_riesgo"
+
+
+def test_rejected_request_is_persisted_when_confirmed(service):
+    r = crear(service, True, proposito=None)
+    assert r["estado"] == "rechazada" and r["regla_citada"]["id"] == "R05"
+    assert service.store.get_solicitud(r["id_solicitud"])["estado"] == "rechazada"
+
+
+def test_preview_mode_requires_prior_confirmation(service):
+    service.require_preview = True
+    assert crear(service, True)["error"]["code"] == "confirmacion_previa_requerida"
+    crear(service, False)
+    assert crear(service, True)["estado"] == "pendiente_owner"
+
+
+def test_purpose_is_redacted_when_stored(service):
+    r = crear(service, True, proposito="Modelo de mora; contacto ana@x.com")
+    assert "ana@x.com" not in service.store.get_solicitud(r["id_solicitud"])["proposito"]
+
+
+# ------------------------------------------------------------ structural limits
+def test_ejecutar_grant_checks_state_and_approver(service):
+    id_ = crear(service, True)["id_solicitud"]
+    r = service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
+    assert r["error"]["code"] == "estado_invalido"  # still pendiente_owner
+    aprobar(service, id_)
+    r = service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_pagos"})
+    assert r["error"]["code"] == "aprobador_invalido"
+    r = service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "gob_steward"})
+    assert r["error"]["code"] == "aprobador_invalido"  # the steward does not approve grants
+    r = service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
+    assert r["estado"] == "ejecutada" and r["filtro_creado"]
+    assert datetime.fromisoformat(r["expira_en"]) > datetime.now(timezone.utc) + timedelta(days=89)
+    again = service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
+    assert again["error"]["code"] == "estado_invalido"
+
+
+def test_ejecutar_grant_unknown_request(service):
+    r = service.invoke("ejecutar_grant", {"id_solicitud": "00000000-0000-0000-0000-000000000000", "aprobado_por": "ow_riesgo"})
+    assert r["error"]["code"] == "solicitud_no_existe"
+
+
+def test_ejecutar_grant_rejected_request_cannot_run(service):
+    id_ = crear(service, True, proposito=None)["id_solicitud"]
+    service.store.update_solicitud(id_, aprobado_por="ow_riesgo")
+    r = service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
+    assert r["error"]["code"] == "estado_invalido"
+
+
+def test_tag_flow_and_steward_only(service):
+    p = service.invoke("proponer_tags", {"tabla": CT, "columna": "id_cliente", "pii": "directa",
+                                        "fin_sensible": "no", "confianza": 0.9, "justificacion": "ids personales"})
+    assert p["estado"] == "pendiente_steward"
+    pid = p["id_propuesta"]
+    r = service.invoke("aplicar_tags", {"id_propuesta": pid, "aprobado_por": "gob_steward"})
+    assert r["error"]["code"] == "estado_invalido"
+    service.decidir_propuesta(pid, True, "gob_steward")
+    r = service.invoke("aplicar_tags", {"id_propuesta": pid, "aprobado_por": "ow_riesgo"})
+    assert r["error"]["code"] == "aprobador_invalido"
+    assert service.invoke("aplicar_tags", {"id_propuesta": pid, "aprobado_por": "gob_steward"}) == {"estado": "aplicada"}
+    cols = {c["name"]: c for c in service.invoke("describir_tabla", {"tabla": CT})["columnas"]}
+    assert cols["id_cliente"]["pii"] == "directa"
+
+
+@pytest.mark.parametrize("kw", [{"confianza": 1.5}, {"pii": "alta"}, {"fin_sensible": "x"}, {"columna": "zzz"}])
+def test_proponer_tags_validation(service, kw):
+    args = {"tabla": CT, "columna": "id_cliente", "pii": "directa", "fin_sensible": "no",
+            "confianza": 0.5, "justificacion": "motivo"}
+    args.update(kw)
+    assert "error" in service.invoke("proponer_tags", args)
+
+
+def test_rate_limit_20_per_minute(service):
+    t = [0.0]
+    service.limiter = RateLimiter(20, 60, clock=lambda: t[0])
+    for _ in range(20):
+        assert "error" not in service.invoke("permisos_actuales", {"usuario": "andres"})
+    assert service.invoke("permisos_actuales", {"usuario": "andres"})["error"]["code"] == "rate_limited"
+    assert "error" not in service.invoke("permisos_actuales", {"usuario": "valeria"})  # per user
+    t[0] += 61
+    assert "error" not in service.invoke("permisos_actuales", {"usuario": "andres"})
+
+
+def test_authenticated_user_must_match_argument(service):
+    r = service.invoke("permisos_actuales", {"usuario": "andres"}, caller="valeria")
+    assert r["error"]["code"] == "usuario_no_coincide"
+
+
+# ----------------------------------------------------------------------- audit
+def test_audit_has_sha256_never_raw_text(service):
+    args = dict(usuario="andres", tablas=[CT], plazo_dias=10, proposito="SECRETO-PROPOSITO-XYZ", confirmado=False)
+    service.invoke("crear_solicitud", args)
+    rows = service.store.listar_auditoria("tool_call")
+    assert rows and rows[-1]["sha256"] == sha256_args(args)
+    assert len(rows[-1]["sha256"]) == 64
+    assert "SECRETO-PROPOSITO-XYZ" not in json.dumps(service.store.auditoria, default=str)
+
+
+def test_sha256_is_canonical():
+    assert sha256_args({"a": 1, "b": [1, 2]}) == sha256_args({"b": [1, 2], "a": 1})
+
+
+def test_errors_are_audited_too(service):
+    service.invoke("describir_tabla", {"tabla": "a.b"})
+    last = service.store.listar_auditoria("tool_call")[-1]
+    assert last["detalle"]["ok"] is False and last["detalle"]["error_code"] == "tabla_no_existe"
+
+
+# -------------------------------------------------------------- read-only tools
+def test_muestrear_columna_never_returns_clear_values(service):
+    r = service.invoke("muestrear_columna", {"tabla": "silver_clientes.clientes", "columna": "cedula_cliente"})
+    assert r["n"] == 50 and r["patrones"]
+    from steward_mcp.synthetic import valores
+    raw = valores(service.catalog.get("silver_clientes.clientes"), "cedula_cliente", 50)
+    blob = json.dumps(r)
+    assert not any(v in blob for v in raw)
+
+
+def test_muestrear_observaciones_detects_email(service):
+    r = service.invoke("muestrear_columna", {"tabla": "silver_clientes.clientes", "columna": "observaciones"})
+    assert {"patron": "email"}.items() <= r["patrones"][0].items()
+
+
+def test_muestrear_pan_token_not_a_pan(service):
+    r = service.invoke("muestrear_columna", {"tabla": CT, "columna": "pan_token"})
+    assert all(p["patron"] != "pan" for p in r["patrones"])
+
+
+def test_buscar_datasets(service):
+    r = service.invoke("buscar_datasets", {"texto": "cartera de credito mensual de Panama", "limite": 3})
+    assert r["resultados"][0]["tabla"] == "gold_riesgo.cartera_mensual_pa"
+    assert {"tabla", "descripcion", "capa", "dominio", "pais", "owner", "score"} <= set(r["resultados"][0])
+    r = service.invoke("buscar_datasets", {"texto": "cartera de credito", "pais": "PE"})
+    assert all(x["tabla"] != "gold_riesgo.cartera_mensual_pa" for x in r["resultados"])
+    assert service.invoke("buscar_datasets", {"texto": "x", "pais": "ZZ"})["error"]["code"] == "validacion"
+
+
+def test_buscar_comercios_by_column_meaning(service):
+    r = service.invoke("buscar_datasets", {"texto": "cuenta bancaria de liquidacion de comercios"})
+    assert r["resultados"][0]["tabla"] == "silver_pagos.comercios"
+
+
+def test_describir_tabla(service):
+    r = service.invoke("describir_tabla", {"tabla": CT})
+    assert r["capa"] == "silver" and r["owner"] == "ow_riesgo"
+    assert {"name", "type", "descripcion", "pii", "fin_sensible"} <= set(r["columnas"][0])
+
+
+def test_verificar_acceso_denied_without_grant(service):
+    r = service.invoke("verificar_acceso", {"usuario": "andres", "tabla": CT})
+    assert r["permitido"] is False and r["error"] and r["columnas_visibles"] == []
+
+
+# ----------------------------------------------------- expiry / permissions
+def test_permisos_actuales_and_revocar_vencidos(service):
+    id_ = crear(service, True, plazo_dias=30)["id_solicitud"]
+    aprobar(service, id_)
+    service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
+    p = service.invoke("permisos_actuales", {"usuario": "andres"})["permisos"]
+    assert len(p) == 1 and p[0]["tabla"] == CT and p[0]["filtro"] == "pais_iso = 'PA'" and p[0]["id_solicitud"] == id_
+    assert p[0]["expira_en"]
+
+    assert service.revocar_vencidos() == {"revocadas": [], "errores": []}  # not expired yet
+    service.clock = lambda: datetime.now(timezone.utc) + timedelta(days=31)
+    out = service.revocar_vencidos()
+    assert out["revocadas"] == [id_]
+    assert service.store.get_solicitud(id_)["estado"] == "vencida"
+    assert service.invoke("permisos_actuales", {"usuario": "andres"})["permisos"] == []
+    assert service.invoke("verificar_acceso", {"usuario": "andres", "tabla": CT})["permitido"] is False
+    assert service.store.listar_auditoria("revoke")
+
+
+# ----------------------------------------------------------------------- skills
+def test_skills_missing_dir_is_graceful(tmp_path):
+    sk = Skills(tmp_path / "nope")
+    assert "no hay skills" in sk.index()
+    with pytest.raises(ValueError):
+        sk.get("x")
+
+
+def test_skills_index_and_get(tmp_path):
+    d = tmp_path / "skills" / "acceso"
+    d.mkdir(parents=True)
+    (d / "SKILL.md").write_text("---\nname: acceso\ndescription: Pedir acceso a datos\n---\n# Acceso\n", encoding="utf-8")
+    sk = Skills(tmp_path / "skills")
+    assert "- acceso: Pedir acceso a datos" in sk.index()
+    assert "# Acceso" in sk.get("acceso")
+    with pytest.raises(ValueError):
+        sk.get("../etc")

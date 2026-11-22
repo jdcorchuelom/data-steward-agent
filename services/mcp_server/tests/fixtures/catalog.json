@@ -1,0 +1,98 @@
+{
+  "databases": [
+    {"name": "bronze_core", "capa": "bronze", "dominio": "core"},
+    {"name": "silver_clientes", "capa": "silver", "dominio": "clientes"},
+    {"name": "silver_credito", "capa": "silver", "dominio": "credito"},
+    {"name": "silver_pagos", "capa": "silver", "dominio": "pagos"},
+    {"name": "silver_ventas", "capa": "silver", "dominio": "ventas"},
+    {"name": "gold_riesgo", "capa": "gold", "dominio": "riesgo"}
+  ],
+  "tables": [
+    {
+      "database": "bronze_core", "name": "transacciones_raw",
+      "descripcion": "Transacciones crudas de todas las sedes sin depurar",
+      "pais": "multi", "owner": "ow_pagos", "s3_prefix": "bronze/core/transacciones_raw/",
+      "columns": [
+        {"name": "id_tx", "type": "string", "descripcion": "Identificador de transaccion", "pii": "no", "fin_sensible": "no"},
+        {"name": "pais_iso", "type": "string", "descripcion": "Pais ISO", "pii": "no", "fin_sensible": "no"},
+        {"name": "pan_token", "type": "string", "descripcion": "Token de tarjeta", "pii": "no", "fin_sensible": "restringido"}
+      ]
+    },
+    {
+      "database": "silver_clientes", "name": "clientes",
+      "descripcion": "Clientes de todas las sedes",
+      "pais": "multi", "owner": "ow_clientes", "s3_prefix": "silver/clientes/clientes/",
+      "columns": [
+        {"name": "id_cliente", "type": "string", "descripcion": "Identificador interno", "pii": "no", "fin_sensible": "no"},
+        {"name": "pais_iso", "type": "string", "descripcion": "Pais del cliente (CO, PE, PA, MX, ES)", "pii": "no", "fin_sensible": "no"},
+        {"name": "doc_identidad", "type": "string", "descripcion": "Documento de identidad", "pii": "directa", "fin_sensible": "no"},
+        {"name": "cedula_cliente", "type": "string", "descripcion": "Cedula del cliente", "pii": "directa", "fin_sensible": "no"},
+        {"name": "curp", "type": "string", "descripcion": "CURP de clientes de Mexico", "pii": "directa", "fin_sensible": "no"},
+        {"name": "nombre", "type": "string", "descripcion": "Nombre completo", "pii": "directa", "fin_sensible": "no"},
+        {"name": "cod_postal", "type": "string", "descripcion": "Codigo postal", "pii": "indirecta", "fin_sensible": "no"},
+        {"name": "observaciones", "type": "string", "descripcion": "Texto libre del asesor, con correos", "pii": "directa", "fin_sensible": "no"},
+        {"name": "tel_tienda", "type": "string", "descripcion": "Telefono de la tienda donde compra", "pii": "no", "fin_sensible": "no"},
+        {"name": "segmento", "type": "string", "descripcion": "Segmento comercial", "pii": "no", "fin_sensible": "no"}
+      ]
+    },
+    {
+      "database": "silver_clientes", "name": "clientes_es",
+      "descripcion": "Clientes de Espana con datos personales (RGPD)",
+      "pais": "ES", "owner": "ow_clientes", "s3_prefix": "silver/clientes/clientes_es/",
+      "columns": [
+        {"name": "id_cliente", "type": "string", "descripcion": "Identificador interno", "pii": "no", "fin_sensible": "no"},
+        {"name": "nif", "type": "string", "descripcion": "NIF del cliente", "pii": "directa", "fin_sensible": "no"},
+        {"name": "email", "type": "string", "descripcion": "Correo electronico", "pii": "directa", "fin_sensible": "no"},
+        {"name": "provincia", "type": "string", "descripcion": "Provincia", "pii": "no", "fin_sensible": "no"}
+      ]
+    },
+    {
+      "database": "silver_credito", "name": "cuentas_tarjeta",
+      "descripcion": "Cuentas de tarjeta de credito propia, saldos y limites por pais",
+      "pais": "multi", "owner": "ow_riesgo", "s3_prefix": "silver/credito/cuentas_tarjeta/",
+      "columns": [
+        {"name": "id_cuenta", "type": "string", "descripcion": "Identificador de la cuenta", "pii": "no", "fin_sensible": "no"},
+        {"name": "pais_iso", "type": "string", "descripcion": "Pais de la cuenta", "pii": "no", "fin_sensible": "no"},
+        {"name": "pan_token", "type": "string", "descripcion": "Token del numero de tarjeta", "pii": "no", "fin_sensible": "restringido"},
+        {"name": "id_cliente", "type": "string", "descripcion": "Cliente titular", "pii": "indirecta", "fin_sensible": "no"},
+        {"name": "limite_credito", "type": "double", "descripcion": "Limite de credito", "pii": "no", "fin_sensible": "confidencial"},
+        {"name": "saldo", "type": "double", "descripcion": "Saldo actual", "pii": "no", "fin_sensible": "confidencial"},
+        {"name": "estado_cuenta", "type": "string", "descripcion": "Estado de la cuenta", "pii": "no", "fin_sensible": "no"}
+      ]
+    },
+    {
+      "database": "silver_pagos", "name": "comercios",
+      "descripcion": "Comercios afiliados al adquirente de pagos",
+      "pais": "multi", "owner": "ow_pagos", "s3_prefix": "silver/pagos/comercios/",
+      "columns": [
+        {"name": "id_comercio", "type": "string", "descripcion": "Identificador del comercio", "pii": "no", "fin_sensible": "no"},
+        {"name": "pais_iso", "type": "string", "descripcion": "Pais del comercio", "pii": "no", "fin_sensible": "no"},
+        {"name": "ruc_comercio", "type": "string", "descripcion": "RUC o identificacion fiscal del comercio", "pii": "no", "fin_sensible": "no"},
+        {"name": "cuenta_liquidacion", "type": "string", "descripcion": "Cuenta bancaria de liquidacion", "pii": "no", "fin_sensible": "restringido"},
+        {"name": "cedula_representante", "type": "string", "descripcion": "Cedula del representante legal", "pii": "directa", "fin_sensible": "no"},
+        {"name": "rubro", "type": "string", "descripcion": "Rubro del comercio", "pii": "no", "fin_sensible": "no"}
+      ]
+    },
+    {
+      "database": "silver_ventas", "name": "ventas_pe",
+      "descripcion": "Ventas de retail en Peru por tienda y dia",
+      "pais": "PE", "owner": "ow_ventas_pe", "s3_prefix": "silver/ventas/ventas_pe/",
+      "columns": [
+        {"name": "id_tienda", "type": "string", "descripcion": "Tienda", "pii": "no", "fin_sensible": "no"},
+        {"name": "fecha", "type": "date", "descripcion": "Fecha de venta", "pii": "no", "fin_sensible": "no"},
+        {"name": "monto", "type": "double", "descripcion": "Monto vendido", "pii": "no", "fin_sensible": "no"}
+      ]
+    },
+    {
+      "database": "gold_riesgo", "name": "cartera_mensual_pa",
+      "descripcion": "Cartera de credito mensual de Panama agregada por segmento (mora, saldos)",
+      "pais": "PA", "owner": "ow_riesgo_pa", "s3_prefix": "gold/riesgo/cartera_mensual_pa/",
+      "columns": [
+        {"name": "periodo", "type": "string", "descripcion": "Mes", "pii": "no", "fin_sensible": "no"},
+        {"name": "segmento", "type": "string", "descripcion": "Segmento", "pii": "no", "fin_sensible": "no"},
+        {"name": "saldo_total", "type": "double", "descripcion": "Saldo total", "pii": "no", "fin_sensible": "no"},
+        {"name": "mora_30", "type": "double", "descripcion": "Mora a 30 dias", "pii": "no", "fin_sensible": "no"}
+      ]
+    }
+  ]
+}

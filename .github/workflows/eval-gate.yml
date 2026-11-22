@@ -1,0 +1,66 @@
+name: Eval Gate (Prompt CI)
+
+# Golden set + columnas + retrieval contra un stack docker-compose con Claude REAL.
+# Se activa con la variable de repositorio EVAL_GATE_ENABLED=true (cuesta tokens).
+# Secreto requerido: ANTHROPIC_API_KEY.
+on:
+  pull_request:
+    paths: ["services/**", "skills/**", "config/**", "evals/**", "docker-compose.yml"]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    if: ${{ vars.EVAL_GATE_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MCP_TOKEN: ci-mcp-token
+      AGENT_API_TOKEN: ci-agent-token
+      AGENT_API_URL: http://localhost:8080
+      MCP_URL: http://localhost:8000/mcp
+      LLM_MODE: real
+      BACKEND_MODE: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Preparar .env (sin imprimir secretos)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          cp .env.example .env
+          printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY" >> .env
+          printf 'LANGSMITH_TRACING=false\n' >> .env
+      - name: Levantar stack
+        run: |
+          docker compose up -d --build qdrant postgres mcp_server agent_api
+          for i in $(seq 1 60); do curl -fs http://localhost:8080/healthz && break || sleep 5; done
+          curl -fs http://localhost:8080/healthz
+      - name: Instalar evals
+        run: pip install -e "evals"
+      - name: Golden set (política 100 %, resto >= 90 %, juez grounded)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python evals/run_golden.py --judge
+      - name: Clasificación de columnas (recall >= 0.95, precision >= 0.90)
+        run: python evals/run_columnas.py
+      - name: Retrieval (recall@5 >= 0.85)
+        run: python evals/run_retrieval.py
+      - name: Subir reportes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports
+          path: evals/reports/
+      - name: Logs del stack si falla
+        if: failure()
+        run: docker compose logs --tail=200
+      - name: Apagar
+        if: always()
+        run: docker compose down -v
