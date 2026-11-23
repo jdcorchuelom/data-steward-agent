@@ -13,7 +13,7 @@ data-steward-agent/
   skills/<nombre>/SKILL.md           # Agent Skills (formato abierto)
   data/seed/                         # generador de datos ficticios (Faker)
   data/catalog/catalog.json          # catálogo generado (ver §3), lo lee el backend fake
-  infra/aws/                         # scripts boto3 idempotentes (setup/teardown)
+  infra/aws/                         # AWS CDK v2 (Python): stacks Steward* (ver infra/aws/README.md)
   infra/gcp/                         # Cloud Build y despliegue a Cloud Run
   db/schema.sql                      # Neon Postgres
   services/mcp_server/               # paquete steward_mcp (FastMCP, Streamable HTTP)
@@ -91,7 +91,7 @@ Lo genera `data/seed`. Es lo que se carga en Glue + Lake Formation y lo que usa 
 
 ## 4. Personas (`config/personas.yaml`)
 
-`usuarios` (consumidores, cada uno es un rol IAM `persona-<id>` creado por `infra/aws/deploy.py`), `owners` y `steward`:
+`usuarios` (consumidores, cada uno es un rol IAM `persona-<id>` creado por el stack CDK `StewardIam` (`infra/aws/cdk`)), `owners` y `steward`:
 
 | id | rol | área | países |
 | --- | --- | --- | --- |

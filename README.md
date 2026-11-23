@@ -154,6 +154,6 @@ Este proyecto se construyó con asistencia de IA y se documenta qué hizo la IA 
 config/       política, personas, guardrails        db/schema.sql   estado en Postgres
 skills/       Agent Skills                           data/           semilla y catálogo ficticio
 services/     mcp_server, agent_api, chat_web        evals/          golden, columnas, retrieval, red team, carga
-infra/aws     scripts boto3                          infra/gcp       Cloud Build y despliegue a Cloud Run
+infra/aws     AWS CDK v2 (Python)                    infra/gcp       Cloud Build y despliegue a Cloud Run
 .github/workflows   CI, Eval Gate, Model CI, Integration, red team, deploy
 ```

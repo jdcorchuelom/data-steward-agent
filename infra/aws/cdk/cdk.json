@@ -1,0 +1,8 @@
+{
+  "app": ".venv\\Scripts\\python.exe app.py",
+  "watch": {
+    "include": ["**"],
+    "exclude": [".venv/**", "cdk.out/**", "tests/**", "**/__pycache__/**"]
+  },
+  "context": {}
+}
