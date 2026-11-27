@@ -71,14 +71,6 @@ Optional sanity check (offline): `cd infra\aws\cdk; .\.venv\Scripts\python.exe -
 
 ```powershell
 Set-Location "$ROOT\infra\aws\cdk"
-npx aws-cdk@2 bootstrap "aws://$ACCOUNT/us-east-1" --profile default
-```
-
-This creates the `CDKToolkit` stack (bootstrap bucket, roles, ECR repo). If the stack already exists, the command is a no-op update; that is fine. On error: step 6.
-
-## Step 3: synth and diff
-
-```powershell
 $CTX = @(
   "-c", "suffix=$SUF",
   "-c", "account=$ACCOUNT",
@@ -86,6 +78,17 @@ $CTX = @(
   "-c", "devPrincipalArn=$CALLER",
   "-c", "adminPrincipalArn=$CALLER"
 )
+npx aws-cdk@2 bootstrap "aws://$ACCOUNT/us-east-1" @CTX --profile default
+```
+
+`$CTX` is defined here, not in step 3, because `cdk bootstrap` run inside `infra\aws\cdk` also executes `app.py`, which fails without the `suffix` context.
+
+This creates the `CDKToolkit` stack (bootstrap bucket, roles, ECR repo). If the stack already exists, the command is a no-op update; that is fine. On error: step 6.
+
+## Step 3: synth and diff
+
+```powershell
+# $CTX comes from step 2
 npx aws-cdk@2 synth @CTX --profile default -q
 npx aws-cdk@2 diff --all @CTX --profile default
 ```
@@ -101,7 +104,7 @@ If the diff shows anything unexpected on an already deployed account (for exampl
 npx aws-cdk@2 deploy --all --require-approval never @CTX --profile default
 ```
 
-(The `$CTX` variable from step 3 contains suffix, account, region, `devPrincipalArn` and `adminPrincipalArn`, both set to the caller ARN from step 0.)
+(The `$CTX` variable from step 2 contains suffix, account, region, `devPrincipalArn` and `adminPrincipalArn`, both set to the caller ARN from step 0.)
 Do not pass `--force`, `--rollback false`, or `--hotswap`. If the command exits with a non-zero `$LASTEXITCODE` or prints any error, go to step 6 immediately (no retry). Print the stack outputs that CDK prints at the end of each stack.
 
 ## Step 5: verification (read-only) and outputs
@@ -123,9 +126,9 @@ aws athena get-work-group --work-group wg_governance --profile default --region 
 aws iam get-role --role-name steward-reader --profile default
 aws iam get-role --role-name steward-grant-executor --profile default
 aws iam get-role --role-name persona-valeria --profile default
-aws lakeformation list-permissions --principal DataLakePrincipalIdentifier=arn:aws:iam::${ACCOUNT}:role/steward-grant-executor --profile default --region us-east-1
-aws lakeformation list-permissions --principal DataLakePrincipalIdentifier=arn:aws:iam::${ACCOUNT}:role/steward-reader --profile default --region us-east-1
 ```
+
+(Reader/executor Lake Formation permissions are checked by `verify_deploy.py`: `list-permissions --principal` alone is rejected by the API, which requires `--resource` with it.)
 
 Then check that `IAMAllowedPrincipals` has NO permissions on the new databases (read-only; use files to avoid quoting problems):
 

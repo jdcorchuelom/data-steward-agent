@@ -238,6 +238,35 @@ def _list_permissions(lf, **kwargs) -> tuple[list[dict] | None, str | None]:
     return None, "paginacion incompleta"
 
 
+# ListPermissions no acepta Principal sin Resource (InvalidInputException), asi que
+# se listan todos los permisos (el caller es data lake admin) y se filtra aqui.
+# Las concesiones sobre expresiones LF-Tag se piden tambien por ResourceType por si
+# la llamada sin filtro no las incluye.
+LF_TAG_POLICY_TYPES = ("LF_TAG_POLICY_TABLE", "LF_TAG_POLICY_DATABASE")
+
+
+def _all_permissions(lf) -> tuple[list[dict] | None, str | None]:
+    items, err = _list_permissions(lf)
+    if err is not None or items is None:
+        return None, err
+    for resource_type in LF_TAG_POLICY_TYPES:
+        extra, extra_err = _list_permissions(lf, ResourceType=resource_type)
+        if extra_err is None and extra:
+            items.extend(extra)
+    unique: dict[str, dict] = {}
+    for perm in items:
+        unique.setdefault(json.dumps(perm, sort_keys=True, default=str), perm)
+    return list(unique.values()), None
+
+
+def _for_principal(items: list[dict], arn: str) -> list[dict]:
+    target = arn.lower()
+    return [
+        perm for perm in items
+        if str((perm.get("Principal") or {}).get("DataLakePrincipalIdentifier") or "").lower() == target
+    ]
+
+
 def _column_tag_values(response: dict, column: str, tag_key: str) -> set[str] | None:
     for entry in response.get("LFTagsOnColumns") or []:
         if entry.get("Name") != column:
@@ -462,25 +491,18 @@ def check_executor_permissions(items: list[dict]) -> Check:
 
 def check_permissions(lf, catalog: dict, arns: dict[str, str | None]) -> list[Check]:
     checks = []
-    reader_arn = arns.get(READER_ROLE)
-    if not reader_arn:
-        checks.append(Check(False, "lf-perm reader", "rol sin ARN, no se puede listar permisos"))
-    else:
-        items, err = _list_permissions(lf, Principal={"DataLakePrincipalIdentifier": reader_arn})
-        if err is not None or items is None:
-            checks.append(Check(False, "lf-perm reader", f"list_permissions {err}"))
+    all_items, all_err = _all_permissions(lf)
+    for role, label, checker in (
+        (READER_ROLE, "lf-perm reader", check_reader_permissions),
+        (EXECUTOR_ROLE, "lf-perm executor", check_executor_permissions),
+    ):
+        arn = arns.get(role)
+        if not arn:
+            checks.append(Check(False, label, "rol sin ARN, no se puede listar permisos"))
+        elif all_err is not None or all_items is None:
+            checks.append(Check(False, label, f"list_permissions {all_err}"))
         else:
-            checks.append(check_reader_permissions(items))
-
-    executor_arn = arns.get(EXECUTOR_ROLE)
-    if not executor_arn:
-        checks.append(Check(False, "lf-perm executor", "rol sin ARN, no se puede listar permisos"))
-    else:
-        items, err = _list_permissions(lf, Principal={"DataLakePrincipalIdentifier": executor_arn})
-        if err is not None or items is None:
-            checks.append(Check(False, "lf-perm executor", f"list_permissions {err}"))
-        else:
-            checks.append(check_executor_permissions(items))
+            checks.append(checker(_for_principal(all_items, arn)))
 
     for database in catalog["databases"]:
         name = database["name"]

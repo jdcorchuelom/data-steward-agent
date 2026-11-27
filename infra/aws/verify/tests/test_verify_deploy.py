@@ -198,19 +198,26 @@ def stub_deploy(stubbers, catalog, personas, *, executor_capa, reader_select, pa
             iam.add_response("get_role", _role_response(role_name), {"RoleName": role_name})
 
     reader_perms = ["SELECT", "DESCRIBE"] if reader_select else ["DESCRIBE"]
+    reader_perm = _permission(_arn(READER_ROLE), ["bronze", "silver", "gold"], reader_perms, [])
+    executor_perm = _permission(
+        _arn(EXECUTOR_ROLE), list(executor_capa), ["SELECT", "DESCRIBE"], ["SELECT", "DESCRIBE"]
+    )
+    other_perm = _permission(_arn("otro-rol"), ["bronze"], ["SELECT"], ["SELECT"])
+    # Llamada sin filtro (Principal sin Resource no esta permitido en ListPermissions).
     lf.add_response(
         "list_permissions",
-        {"PrincipalResourcePermissions": [
-            _permission(_arn(READER_ROLE), ["bronze", "silver", "gold"], reader_perms, []),
-        ]},
-        {"Principal": {"DataLakePrincipalIdentifier": _arn(READER_ROLE)}},
+        {"PrincipalResourcePermissions": [reader_perm, other_perm]},
+        {},
     )
     lf.add_response(
         "list_permissions",
-        {"PrincipalResourcePermissions": [
-            _permission(_arn(EXECUTOR_ROLE), list(executor_capa), ["SELECT", "DESCRIBE"], ["SELECT", "DESCRIBE"]),
-        ]},
-        {"Principal": {"DataLakePrincipalIdentifier": _arn(EXECUTOR_ROLE)}},
+        {"PrincipalResourcePermissions": [executor_perm, reader_perm]},
+        {"ResourceType": "LF_TAG_POLICY_TABLE"},
+    )
+    lf.add_client_error(
+        "list_permissions",
+        service_error_code="InvalidInputException",
+        expected_params={"ResourceType": "LF_TAG_POLICY_DATABASE"},
     )
     for database in catalog["databases"]:
         lf.add_response(

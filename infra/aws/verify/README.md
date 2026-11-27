@@ -18,7 +18,7 @@ En Windows el launcher `py` no entra en el venv. Usa el `python.exe` del venv, o
 Sustituye el sufijo por el mismo `-c suffix=` del deploy. Perfil y region son los de la cuenta sandbox.
 
 ```powershell
-py -m infra.aws.verify.verify_deploy --profile default --region us-east-1 --suffix jdc01
+.\infra\aws\verify\.venv\Scripts\python.exe -m infra.aws.verify.verify_deploy --profile default --region us-east-1 --suffix jdc01
 ```
 
 Imprime una linea `PASS` o `FAIL` por comprobacion y termina con codigo 0 solo si todas pasan:
@@ -36,7 +36,7 @@ Las llamadas son `Head`/`Get`/`List`/`Describe`.
 ## Lineas para el entorno
 
 ```powershell
-py -m infra.aws.verify.outputs_to_env --profile default --region us-east-1
+.\infra\aws\verify\.venv\Scripts\python.exe -m infra.aws.verify.outputs_to_env --profile default --region us-east-1
 ```
 
 Imprime por stdout, y solo si encontro todos los outputs:
