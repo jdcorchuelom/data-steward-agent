@@ -184,7 +184,7 @@ def stub_deploy(stubbers, catalog, personas, *, executor_capa, reader_select, pa
             },
         )
 
-    role_names = [READER_ROLE, EXECUTOR_ROLE, *[f"persona-{user['id']}" for user in personas]]
+    role_names = [READER_ROLE, EXECUTOR_ROLE, "steward-sampler", *[f"persona-{user['id']}" for user in personas]]
     for role_name in role_names:
         if role_name in missing_roles:
             iam.add_client_error(
@@ -285,9 +285,9 @@ def test_all_checks_pass(capsys):
         + 6
         + len(samples)
         + len(catalog["tables"])
-        + 2
+        + 3  # roles reader, executor, sampler
         + len(personas)
-        + 2
+        + 3  # lf-perm reader, executor, sampler
         + len(catalog["databases"])
         + 1
     )

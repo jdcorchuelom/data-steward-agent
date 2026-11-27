@@ -26,6 +26,7 @@ WORKGROUP = "wg_governance"
 BYTES_CUTOFF = 10 * 1024 * 1024  # mismo corte que infra/aws/cdk/model.py
 READER_ROLE = "steward-reader"
 EXECUTOR_ROLE = "steward-grant-executor"
+SAMPLER_ROLE = "steward-sampler"
 PERSONA_PREFIX = "persona-"
 IAM_ALLOWED = "IAM_ALLOWED_PRINCIPALS"
 
@@ -450,7 +451,7 @@ def check_table_tags(lf, catalog: dict) -> list[Check]:
 
 
 def check_roles(iam, personas: list[dict]) -> tuple[list[Check], dict[str, str | None]]:
-    names = [READER_ROLE, EXECUTOR_ROLE]
+    names = [READER_ROLE, EXECUTOR_ROLE, SAMPLER_ROLE]
     names.extend(f"{PERSONA_PREFIX}{user['id']}" for user in personas)
     checks = []
     arns: dict[str, str | None] = {}
@@ -489,12 +490,27 @@ def check_executor_permissions(items: list[dict]) -> Check:
     return Check(True, "lf-perm executor", "SELECT con grant option solo en expresion LF-Tag sin bronze")
 
 
+def check_sampler_permissions(items: list[dict]) -> Check:
+    problems = []
+    for perm in items:
+        resource = perm.get("Resource") or {}
+        if _selects(_permission_names(perm, "PermissionsWithGrantOption")):
+            problems.append(f"SELECT con grant option ({_resource_label(resource)})")
+        if _selects(_permission_names(perm, "Permissions")) and (
+                not _is_lf_tag_expression(resource) or _expression_has_bronze(resource)):
+            problems.append(f"SELECT fuera de silver/gold ({_resource_label(resource)})")
+    if problems:
+        return Check(False, "lf-perm sampler", "; ".join(problems))
+    return Check(True, "lf-perm sampler", "SELECT sin grant option solo en expresion LF-Tag sin bronze")
+
+
 def check_permissions(lf, catalog: dict, arns: dict[str, str | None]) -> list[Check]:
     checks = []
     all_items, all_err = _all_permissions(lf)
     for role, label, checker in (
         (READER_ROLE, "lf-perm reader", check_reader_permissions),
         (EXECUTOR_ROLE, "lf-perm executor", check_executor_permissions),
+        (SAMPLER_ROLE, "lf-perm sampler", check_sampler_permissions),
     ):
         arn = arns.get(role)
         if not arn:

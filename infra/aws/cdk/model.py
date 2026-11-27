@@ -23,6 +23,7 @@ BYTES_CUTOFF = 10 * 1024 * 1024  # 10 MB: mínimo que acepta Athena
 RESULTS_PREFIX = "athena-results/"
 READER_ROLE = "steward-reader"
 EXECUTOR_ROLE = "steward-grant-executor"
+SAMPLER_ROLE = "steward-sampler"  # muestreo enmascarado para clasificar; lo asume steward-reader
 PERSONA_PREFIX = "persona-"
 BUCKET_PREFIX = "altamar-lakehouse-"
 
@@ -78,6 +79,7 @@ EXECUTOR_WRITE_ACTIONS = [
     "lakeformation:CreateDataCellsFilter",
     "lakeformation:DeleteDataCellsFilter",
     "lakeformation:AddLFTagsToResource",
+    "lakeformation:RemoveLFTagsFromResource",
 ]
 
 SUFFIX_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,30}[a-z0-9]")

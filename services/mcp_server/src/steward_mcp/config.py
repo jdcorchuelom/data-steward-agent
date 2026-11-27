@@ -40,6 +40,7 @@ class Settings:
     aws_region: str = "us-east-1"
     reader_role_arn: str | None = None
     executor_role_arn: str | None = None
+    sampler_role_arn: str | None = None  # opcional: por defecto arn:aws:iam::<cuenta>:role/steward-sampler
     persona_role_prefix: str | None = None
     athena_workgroup: str = "wg_governance"
     athena_results_s3: str | None = None
@@ -72,6 +73,7 @@ class Settings:
         s.aws_region = _env("AWS_REGION", "us-east-1") or "us-east-1"
         s.reader_role_arn = _env("AWS_READER_ROLE_ARN")
         s.executor_role_arn = _env("AWS_EXECUTOR_ROLE_ARN")
+        s.sampler_role_arn = _env("AWS_SAMPLER_ROLE_ARN")
         s.persona_role_prefix = _env("AWS_PERSONA_ROLE_PREFIX")
         s.athena_workgroup = _env("ATHENA_WORKGROUP", "wg_governance") or "wg_governance"
         s.athena_results_s3 = _env("ATHENA_RESULTS_S3")

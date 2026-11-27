@@ -27,7 +27,7 @@ from ..catalog import Catalog
 from ..config import Settings
 from ..errors import StewardError
 from ..masking import detectar, enmascarar
-from .base import SAMPLE_ROWS, Lakehouse, expresion_filtro, nombre_filtro
+from .base import SAMPLE_ROWS, Lakehouse, es_filtro_de, expresion_filtro, nombre_filtro
 
 _IDENT = re.compile(r"^[A-Za-z0-9_]+$")
 _DENIED_MARKERS = (
@@ -38,7 +38,9 @@ _DENIED_MARKERS = (
     "is not authorized",
     "permission denied",
     "entity not found",  # LF hides tables the principal cannot DESCRIBE
+    "contains no accessible columns",  # DESCRIBE sin SELECT: Athena devuelve COLUMN_NOT_FOUND
 )
+SAMPLER_ROLE = "steward-sampler"
 _PAIS_RX = re.compile(r"pais_iso\s*=\s*'([A-Z]{2})'", re.I)
 
 
@@ -114,13 +116,22 @@ class AwsLakehouse(Lakehouse):
                 self._cache[key] = boto3.client("sts", region_name=self.s.aws_region)
         return self._cache[key]
 
-    def _assume(self, role_arn: str, session_name: str) -> dict[str, str]:
+    def _assume(self, role_arn: str, session_name: str, via_reader: bool = False) -> dict[str, str]:
         cached = self._creds.get(role_arn)
         now = datetime.now(timezone.utc)
         if cached and (cached[1] - now).total_seconds() > 300:
             return cached[0]
         try:
-            if self.s.aws_auth_mode == "web_identity":
+            if via_reader:
+                # persona-* y steward-sampler solo confian en steward-reader: encadenar roles.
+                reader_creds = self._assume(self._role_arn("reader"), "steward-reader")
+                sts = self._injected.get(("sts", "reader")) or boto3.client(
+                    "sts", region_name=self.s.aws_region, **reader_creds
+                )
+                resp = sts.assume_role(
+                    RoleArn=role_arn, RoleSessionName=session_name[:64], DurationSeconds=3600
+                )
+            elif self.s.aws_auth_mode == "web_identity":
                 resp = self._sts().assume_role_with_web_identity(
                     RoleArn=role_arn,
                     RoleSessionName=session_name[:64],
@@ -147,6 +158,10 @@ class AwsLakehouse(Lakehouse):
             arn = self.s.reader_role_arn
         elif who == "executor":
             arn = self.s.executor_role_arn
+        elif who == "sampler":
+            arn = self.s.sampler_role_arn or (
+                f"arn:aws:iam::{self.account_id}:role/{SAMPLER_ROLE}" if self.account_id else None
+            )
         else:  # persona-<usuario>
             prefix = self.s.persona_role_prefix
             arn = f"{prefix}{who.removeprefix('persona-')}" if prefix else None
@@ -158,7 +173,8 @@ class AwsLakehouse(Lakehouse):
         key = (service, who)
         if key in self._injected:
             return self._injected[key]
-        creds = self._assume(self._role_arn(who), f"steward-{who}")
+        chained = who == "sampler" or who.startswith("persona-")
+        creds = self._assume(self._role_arn(who), f"steward-{who}", via_reader=chained)
         # Not cached across credential refresh: boto3 clients are cheap, credentials are cached above.
         return boto3.client(service, region_name=self.s.aws_region, **creds)
 
@@ -264,7 +280,7 @@ class AwsLakehouse(Lakehouse):
         db, name = self._split(tabla)
         if not _IDENT.match(columna) or self.catalog.get(tabla).column(columna) is None:
             raise StewardError("columna_no_existe", f"La columna '{columna}' no existe en {tabla}.")
-        athena = self._client("athena", "reader")
+        athena = self._client("athena", "sampler")
         sql = f'SELECT "{columna}" FROM "{db}"."{name}" LIMIT {int(n)}'
         try:
             _cols, rows = self._run_athena(athena, sql, db)
@@ -275,19 +291,19 @@ class AwsLakehouse(Lakehouse):
         return [r[0] for r in rows]
 
     def _filtros_tabla(self, usuario: str) -> list[dict[str, Any]]:
-        lf = self._client("lakeformation", "reader")
-        principal = {"DataLakePrincipalIdentifier": self.persona_arn(usuario)}
+        # Lake Formation solo deja listar permisos de otros principales a los admins, y el
+        # executor no lo es. El executor si ve los filtros que crea: el usuario va en el nombre.
+        lf = self._client("lakeformation", "executor")
         out, token = [], None
         try:
             while True:
-                kw: dict[str, Any] = {"Principal": principal, "ResourceType": "DATA_CELLS_FILTER"}
+                kw: dict[str, Any] = {}
                 if token:
                     kw["NextToken"] = token
-                res = lf.list_permissions(**kw)
-                for p in res.get("PrincipalResourcePermissions", []):
-                    f = p.get("Resource", {}).get("DataCellsFilter")
-                    if f:
-                        out.append(f)
+                res = lf.list_data_cells_filter(**kw)
+                for f in res.get("DataCellsFilters", []):
+                    if es_filtro_de(f.get("Name", ""), usuario):
+                        out.append({k: f[k] for k in ("TableCatalogId", "DatabaseName", "TableName", "Name")})
                 token = res.get("NextToken")
                 if not token:
                     break
@@ -302,7 +318,7 @@ class AwsLakehouse(Lakehouse):
         return uniq
 
     def listar_permisos(self, usuario: str) -> list[dict[str, Any]]:
-        lf = self._client("lakeformation", "reader")
+        lf = self._client("lakeformation", "executor")
         res = []
         for f in self._filtros_tabla(usuario):
             filtro, excl = None, []
@@ -412,7 +428,7 @@ class AwsLakehouse(Lakehouse):
         expira_en: datetime,
     ) -> str:
         db, name = self._split(tabla)
-        fname = nombre_filtro(id_solicitud, tabla)
+        fname = nombre_filtro(id_solicitud, tabla, usuario)
         lf = self._client("lakeformation", "executor")
         expr = expresion_filtro(filtro_pais)
         table_data = {
@@ -449,7 +465,7 @@ class AwsLakehouse(Lakehouse):
 
     def revocar(self, *, id_solicitud: str, usuario: str, tabla: str) -> None:
         db, name = self._split(tabla)
-        fname = nombre_filtro(id_solicitud, tabla)
+        fname = nombre_filtro(id_solicitud, tabla, usuario)
         lf = self._client("lakeformation", "executor")
         principal = {"DataLakePrincipalIdentifier": self.persona_arn(usuario)}
         try:

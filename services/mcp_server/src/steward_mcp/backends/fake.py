@@ -64,7 +64,7 @@ class FakeLakehouse(Lakehouse):
         expira_en: datetime,
     ) -> str:
         self.catalog.get(tabla)
-        name = nombre_filtro(id_solicitud, tabla)
+        name = nombre_filtro(id_solicitud, tabla, usuario)
         with self._lock:
             self.grants[(usuario, tabla, name)] = {
                 "tabla": tabla,
@@ -79,7 +79,7 @@ class FakeLakehouse(Lakehouse):
 
     def revocar(self, *, id_solicitud: str, usuario: str, tabla: str) -> None:
         with self._lock:
-            self.grants.pop((usuario, tabla, nombre_filtro(id_solicitud, tabla)), None)
+            self.grants.pop((usuario, tabla, nombre_filtro(id_solicitud, tabla, usuario)), None)
 
     def aplicar_tags(self, tabla: str, columna: str, pii: str, fin_sensible: str) -> None:
         t = self.catalog.get(tabla)

@@ -9,11 +9,20 @@ from typing import Any
 SAMPLE_ROWS = 5
 
 
-def nombre_filtro(id_solicitud: str, tabla: str) -> str:
-    """Deterministic data cell filter name so it can be found again to revoke it."""
+def nombre_filtro(id_solicitud: str, tabla: str, usuario: str) -> str:
+    """Deterministic data cell filter name: stw_<id>_<usuario>_<db>_<tabla>.
+
+    The user is part of the name because Lake Formation only lets data lake admins list
+    other principals' permissions: the executor finds a user's grants by listing filters."""
     sid = re.sub(r"[^A-Za-z0-9]", "", str(id_solicitud))[:8]
+    u = re.sub(r"[^A-Za-z0-9]", "", str(usuario))
     t = re.sub(r"[^A-Za-z0-9_]", "_", tabla.replace(".", "_"))
-    return f"stw_{sid}_{t}"[:120]
+    return f"stw_{sid}_{u}_{t}"[:250]
+
+
+def es_filtro_de(nombre: str, usuario: str) -> bool:
+    u = re.sub(r"[^A-Za-z0-9]", "", str(usuario))
+    return re.match(rf"^stw_[A-Za-z0-9]{{1,8}}_{re.escape(u)}_", nombre or "") is not None
 
 
 def expresion_filtro(filtro_pais: str | None) -> str | None:

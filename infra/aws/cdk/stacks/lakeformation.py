@@ -54,6 +54,7 @@ class StewardLakeFormation(Stack):
         reader_role: iam.IRole,
         executor_role: iam.IRole,
         admin_principal_arn: str | None,
+        sampler_role: iam.IRole | None = None,
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -174,6 +175,28 @@ class StewardLakeFormation(Stack):
                     self.column_associations[(table["database"], table["name"], column)] = col_assoc
 
         self._grants(account, values, silver_gold, reader_role, executor_role, settings)
+        if sampler_role is not None:
+            self._sampler_grants(account, silver_gold, sampler_role, settings)
+
+    def _sampler_grants(self, account, silver_gold, sampler_role, settings) -> None:
+        # SELECT sin grant option, solo silver/gold. Nunca bronze.
+        for rtype, perms in (("TABLE", ["SELECT", "DESCRIBE"]), ("DATABASE", ["DESCRIBE"])):
+            self._grant(
+                f"Sampler{rtype.title()}SilverGold",
+                sampler_role,
+                lf.CfnPrincipalPermissions.ResourceProperty(
+                    lf_tag_policy=lf.CfnPrincipalPermissions.LFTagPolicyResourceProperty(
+                        catalog_id=account,
+                        resource_type=rtype,
+                        expression=[lf.CfnPrincipalPermissions.LFTagProperty(
+                            tag_key="capa", tag_values=silver_gold)],
+                    ),
+                ),
+                perms,
+                None,
+                settings,
+                ["capa"],
+            )
 
     def _associate(self, construct_id: str, pairs: list, resource, account: str) -> lf.CfnTagAssociation:
         assoc = lf.CfnTagAssociation(

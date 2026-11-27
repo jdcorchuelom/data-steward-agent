@@ -16,6 +16,7 @@ from model import (
     PERSONA_PREFIX,
     READER_ROLE,
     RESULTS_PREFIX,
+    SAMPLER_ROLE,
     WORKGROUP,
 )
 
@@ -38,9 +39,16 @@ def _athena(scope: Construct) -> iam.PolicyStatement:
 
 def _s3_results(scope: Construct, bucket: s3.IBucket) -> list[iam.PolicyStatement]:
     return [
+        # GetBucketLocation no admite la clave s3:prefix: con la condición, Athena falla con
+        # "Unable to verify/create output bucket".
+        iam.PolicyStatement(
+            sid="S3ResultsBucketLocation",
+            actions=["s3:GetBucketLocation"],
+            resources=[bucket.bucket_arn],
+        ),
         iam.PolicyStatement(
             sid="S3ResultsBucket",
-            actions=["s3:GetBucketLocation", "s3:ListBucket"],
+            actions=["s3:ListBucket"],
             resources=[bucket.bucket_arn],
             conditions={"StringLike": {"s3:prefix": [f"{RESULTS_PREFIX}*", RESULTS_PREFIX]}},
         ),
@@ -95,6 +103,9 @@ class StewardIam(Stack):
         persona_resource = Stack.of(self).format_arn(
             service="iam", region="", resource="role", resource_name=f"{PERSONA_PREFIX}*",
         )
+        sampler_resource = Stack.of(self).format_arn(
+            service="iam", region="", resource="role", resource_name=SAMPLER_ROLE,
+        )
 
         self.reader = iam.Role(
             self,
@@ -112,7 +123,7 @@ class StewardIam(Stack):
                     iam.PolicyStatement(
                         sid="AssumePersonas",
                         actions=["sts:AssumeRole"],
-                        resources=[persona_resource],
+                        resources=[persona_resource, sampler_resource],
                     ),
                 ]),
             },
@@ -133,6 +144,29 @@ class StewardIam(Stack):
                         actions=EXECUTOR_WRITE_ACTIONS,
                         resources=["*"],
                     ),
+                ]),
+            },
+        )
+
+        # Muestreo para clasificar columnas: SELECT solo silver/gold (en Lake Formation),
+        # sin grant option. Lo asume steward-reader; el MCP enmascara todo lo que devuelve.
+        self.sampler = iam.Role(
+            self,
+            "Sampler",
+            role_name=SAMPLER_ROLE,
+            assumed_by=self.reader,
+            description="Data Steward: muestreo enmascarado para clasificar columnas (silver/gold)",
+            max_session_duration=Duration.hours(1),
+            inline_policies={
+                "sampler-athena": iam.PolicyDocument(statements=[
+                    _glue_read(),
+                    iam.PolicyStatement(
+                        sid="LfDataAccess",
+                        actions=["lakeformation:GetDataAccess"],
+                        resources=["*"],
+                    ),
+                    _athena(self),
+                    *_s3_results(self, bucket),
                 ]),
             },
         )
@@ -163,7 +197,7 @@ class StewardIam(Stack):
             )
             self.persona_roles[uid] = role
 
-        for role in (self.reader, self.executor, *self.persona_roles.values()):
+        for role in (self.reader, self.executor, self.sampler, *self.persona_roles.values()):
             Tags.of(role).add("proyecto", "data-steward-agent")
 
         account = Stack.of(self).account
@@ -174,6 +208,10 @@ class StewardIam(Stack):
         cdk.CfnOutput(
             self, "ExecutorRoleArn", value=self.executor.role_arn,
             description="ARN de steward-grant-executor. Variable AWS_EXECUTOR_ROLE_ARN.",
+        )
+        cdk.CfnOutput(
+            self, "SamplerRoleArn", value=self.sampler.role_arn,
+            description="ARN de steward-sampler. Variable AWS_SAMPLER_ROLE_ARN (opcional).",
         )
         cdk.CfnOutput(
             self, "PersonaRolePrefix",

@@ -202,6 +202,31 @@ def test_reader_has_no_select_and_executor_never_grants_bronze(templates):
     assert "bronze" not in json.dumps(capa)
 
 
+def test_sampler_selects_only_silver_gold_without_grant(templates):
+    samplers = {k: v for k, v in _perms(templates).items() if k.startswith("Sampler")}
+    assert len(samplers) == 2
+    for resource in samplers.values():
+        props = resource["Properties"]
+        assert "bronze" not in json.dumps(props)
+        assert not props.get("PermissionsWithGrantOption")
+        assert props["Resource"]["LFTagPolicy"]["Expression"][0]["TagValues"] == ["silver", "gold"]
+    table = next(v for k, v in samplers.items() if k.startswith("SamplerTable"))
+    assert table["Properties"]["Permissions"] == ["SELECT", "DESCRIBE"]
+
+
+def test_s3_bucket_location_has_no_prefix_condition(templates):
+    roles = _resources(templates["iam"], "AWS::IAM::Role")
+    seen = 0
+    for role in roles.values():
+        for pol in role["Properties"].get("Policies", []):
+            for st in pol["PolicyDocument"]["Statement"]:
+                actions = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
+                if "s3:GetBucketLocation" in actions:
+                    seen += 1
+                    assert "Condition" not in st
+    assert seen >= 1
+
+
 def test_trap_column_tag_associations(stacks, templates):
     expected = {
         ("silver_credito", "cuentas_tarjeta", "pan_token"): ("fin_sensible", "restringido"),

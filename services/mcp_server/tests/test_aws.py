@@ -34,7 +34,7 @@ def env(catalog):
     clients = {}
     for key in [
         ("glue", "reader"), ("lakeformation", "reader"), ("athena", "reader"),
-        ("lakeformation", "executor"), ("athena", "persona-andres"),
+        ("lakeformation", "executor"), ("athena", "persona-andres"), ("athena", "sampler"),
     ]:
         c, st = mk(key[0])
         clients[key] = c
@@ -79,7 +79,7 @@ def athena_ok(st, sql_contains, columns, rows, db="silver_credito", qid="q1"):
 def test_otorgar_creates_filter_and_grants(env):
     lh, stubs = env
     lf = activate(stubs, ("lakeformation", "executor"))
-    fname = nombre_filtro("abcd1234-0000", TABLA)
+    fname = nombre_filtro("abcd1234-0000", TABLA, "andres")
     lf.add_response(
         "create_data_cells_filter",
         {},
@@ -129,7 +129,7 @@ def test_otorgar_creates_filter_and_grants(env):
 def test_otorgar_all_rows_no_exclusions_uses_wildcards_and_is_idempotent(env):
     lh, stubs = env
     lf = activate(stubs, ("lakeformation", "executor"))
-    fname = nombre_filtro("abcd1234-0000", "gold_riesgo.cartera_mensual_pa")
+    fname = nombre_filtro("abcd1234-0000", "gold_riesgo.cartera_mensual_pa", "andres")
     lf.add_client_error("create_data_cells_filter", "AlreadyExistsException")
     lf.add_response("grant_permissions", {})
     lf.add_response("grant_permissions", {})
@@ -154,10 +154,9 @@ def test_otorgar_error_maps_to_steward_error(env):
 def test_revocar_deletes_filter_and_describe(env):
     lh, stubs = env
     lf = activate(stubs, ("lakeformation", "executor"))
-    lfr = activate(stubs, ("lakeformation", "reader"))
     lf.add_response("revoke_permissions", {})
     lf.add_response("delete_data_cells_filter", {})
-    lfr.add_response("list_permissions", {"PrincipalResourcePermissions": []})
+    lf.add_response("list_data_cells_filter", {"DataCellsFilters": []})
     lf.add_response("revoke_permissions", {})  # DESCRIBE, no other filters remain
     lh.revocar(id_solicitud="abcd1234-0000", usuario="andres", tabla=TABLA)
     lf.assert_no_pending_responses()
@@ -166,14 +165,15 @@ def test_revocar_deletes_filter_and_describe(env):
 def test_verificar_acceso_allowed_masks_values(env):
     lh, stubs = env
     at = activate(stubs, ("athena", "persona-andres"))
-    lfr = activate(stubs, ("lakeformation", "reader"))
+    lfr = activate(stubs, ("lakeformation", "executor"))
     athena_ok(at, 'SELECT * FROM "silver_credito"."cuentas_tarjeta" LIMIT 5',
               ["id_cuenta", "pais_iso", "id_cliente", "saldo"],
               [["c1", "PA", "cli-1", "10.5"], ["c2", "PA", "ana@x.com", "7"]])
-    fn = nombre_filtro("abcd1234-0000", TABLA)
-    lfr.add_response("list_permissions", {"PrincipalResourcePermissions": [
-        {"Resource": {"DataCellsFilter": {"TableCatalogId": ACCT, "DatabaseName": "silver_credito",
-                                          "TableName": "cuentas_tarjeta", "Name": fn}}}]})
+    fn = nombre_filtro("abcd1234-0000", TABLA, "andres")
+    ref = {"TableCatalogId": ACCT, "DatabaseName": "silver_credito", "TableName": "cuentas_tarjeta", "Name": fn}
+    otro = nombre_filtro("abcd1234-0000", TABLA, "sofia")  # filtro de otra persona: se ignora
+    lfr.add_response("list_data_cells_filter", {"DataCellsFilters": [
+        dict(ref), {**ref, "Name": otro}, {**ref, "Name": "filtro_no_steward"}]}, {})
     lfr.add_response("get_data_cells_filter", {"DataCellsFilter": {
         "TableCatalogId": ACCT, "DatabaseName": "silver_credito", "TableName": "cuentas_tarjeta", "Name": fn,
         "RowFilter": {"FilterExpression": "pais_iso = 'PA'"},
@@ -205,9 +205,9 @@ def test_verificar_acceso_denied_from_client_error(env):
     assert r["permitido"] is False
 
 
-def test_muestrear_columna_uses_reader_and_validates_identifier(env):
+def test_muestrear_columna_uses_sampler_and_validates_identifier(env):
     lh, stubs = env
-    at = activate(stubs, ("athena", "reader"))
+    at = activate(stubs, ("athena", "sampler"))
     athena_ok(at, 'SELECT "id_cliente" FROM "silver_credito"."cuentas_tarjeta" LIMIT 50',
               ["id_cliente"], [["a"], ["b"]])
     assert lh.muestrear_columna(TABLA, "id_cliente", 50) == ["a", "b"]
@@ -290,10 +290,53 @@ def test_assume_role_with_web_identity_path(catalog):
 
 def test_assume_persona_denied_maps_to_not_permitted(catalog):
     s = Settings()
+    s.reader_role_arn = f"arn:aws:iam::{ACCT}:role/steward-reader"
     s.persona_role_prefix = f"arn:aws:iam::{ACCT}:role/persona-"
     sts, st = mk("sts")
-    st.add_client_error("assume_role", "AccessDenied")
-    lh = AwsLakehouse(s, catalog, clients={("sts", None): sts})
-    with st:
+    sts_r, st_r = mk("sts")
+    st.add_response("assume_role", _sts_creds(), {
+        "RoleArn": s.reader_role_arn, "RoleSessionName": "steward-reader", "DurationSeconds": 3600})
+    st_r.add_client_error("assume_role", "AccessDenied")
+    lh = AwsLakehouse(s, catalog, clients={("sts", None): sts, ("sts", "reader"): sts_r})
+    with st, st_r:
         r = lh.verificar_acceso("andres", TABLA)
     assert r["permitido"] is False
+
+
+def test_persona_and_sampler_are_assumed_through_reader(catalog):
+    s = Settings()
+    s.reader_role_arn = f"arn:aws:iam::{ACCT}:role/steward-reader"
+    s.persona_role_prefix = f"arn:aws:iam::{ACCT}:role/persona-"
+    sts, st = mk("sts")
+    sts_r, st_r = mk("sts")
+    st.add_response("assume_role", _sts_creds(), {
+        "RoleArn": s.reader_role_arn, "RoleSessionName": "steward-reader", "DurationSeconds": 3600})
+    st_r.add_response("assume_role", _sts_creds(), {
+        "RoleArn": f"arn:aws:iam::{ACCT}:role/persona-andres", "RoleSessionName": "steward-persona-andres",
+        "DurationSeconds": 3600})
+    st_r.add_response("assume_role", _sts_creds(), {
+        "RoleArn": f"arn:aws:iam::{ACCT}:role/steward-sampler", "RoleSessionName": "steward-sampler",
+        "DurationSeconds": 3600})
+    lh = AwsLakehouse(s, catalog, clients={("sts", None): sts, ("sts", "reader"): sts_r})
+    with st, st_r:
+        lh._client("athena", "persona-andres")
+        lh._client("athena", "sampler")  # ARN derivado de la cuenta del reader
+    st.assert_no_pending_responses()
+    st_r.assert_no_pending_responses()
+
+
+def test_describe_without_select_counts_as_denied(env):
+    lh, stubs = env
+    at = activate(stubs, ("athena", "persona-andres"))
+    at.add_response("start_query_execution", {"QueryExecutionId": "q8"})
+    at.add_response("get_query_execution", {"QueryExecution": {"QueryExecutionId": "q8", "Status": {
+        "State": "FAILED", "StateChangeReason": "COLUMN_NOT_FOUND: line 1:8: Relation contains no accessible columns"}}})
+    r = lh.verificar_acceso("andres", TABLA)
+    assert r["permitido"] is False and "AccessDenied" in r["error"]
+
+
+def test_filter_name_carries_user():
+    from steward_mcp.backends.base import es_filtro_de
+    n = nombre_filtro("abcd1234-0000", TABLA, "andres")
+    assert n == "stw_abcd1234_andres_silver_credito_cuentas_tarjeta"
+    assert es_filtro_de(n, "andres") and not es_filtro_de(n, "sofia") and not es_filtro_de(n, "andre")
