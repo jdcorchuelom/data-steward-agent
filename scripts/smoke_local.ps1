@@ -1,6 +1,10 @@
 # Smoke local extremo a extremo, todo en modo fake (sin Claude, AWS, Neon, Qdrant ni LangSmith):
 #   mcp_server (BACKEND_MODE=fake, :8000)  <-HTTP-  agent_api (LLM_MODE=fake, MCP real por HTTP, :8080)  <-  chat_web (:8081)
 # Luego ejecuta scripts/smoke_local.py y detiene los procesos. Uso:  powershell -File scripts\smoke_local.ps1
+# Modo -Real: MCP contra AWS real (perfil default), Neon y Qdrant de .env; el LLM sigue en fake. Al final
+# revoca los grants de prueba de andres. Uso (carga .env sin imprimir valores):
+#   powershell -File scripts\Invoke-WithEnv.ps1 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke_local.ps1 -Real
+param([switch]$Real)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Logs = Join-Path ([IO.Path]::GetTempPath()) "steward-smoke"
@@ -40,13 +44,20 @@ try {
     $sessionSecret = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
 
     Write-Host "Arrancando servicios (logs en $Logs)"
-    $mcp = Start-Svc "mcp" "$Root\services\mcp_server\.venv\Scripts\python.exe" @("-m", "steward_mcp") "$Root\services\mcp_server" @{
-        BACKEND_MODE = "fake"; MCP_TOKEN = "dev"; AUTH_MODE = "bearer"; HOST = "127.0.0.1"; PORT = "8000"; DATABASE_URL = ""; QDRANT_URL = "" }
+    $mcpEnv = @{ BACKEND_MODE = "fake"; MCP_TOKEN = "dev"; AUTH_MODE = "bearer"; HOST = "127.0.0.1"; PORT = "8000"; DATABASE_URL = ""; QDRANT_URL = "" }
+    $agentEnv = @{ LLM_MODE = "fake"; MCP_URL = "http://127.0.0.1:8000/mcp"; MCP_TOKEN = "dev"; AGENT_API_TOKEN = "dev"; DATABASE_URL = ""; LANGSMITH_TRACING = "false" }
+    if ($Real) {
+        if (-not $env:AWS_READER_ROLE_ARN -or -not $env:DATABASE_URL) { throw "Modo -Real: faltan variables de .env (usa scripts\Invoke-WithEnv.ps1)" }
+        # sin DATABASE_URL/QDRANT_URL en la tabla: se heredan de .env
+        $mcpEnv = @{ BACKEND_MODE = "aws"; AWS_AUTH_MODE = "sts"; AWS_PROFILE = "default"; MCP_TOKEN = "dev"; AUTH_MODE = "bearer"; HOST = "127.0.0.1"; PORT = "8000" }
+        $agentEnv = @{ LLM_MODE = "fake"; MCP_URL = "http://127.0.0.1:8000/mcp"; MCP_TOKEN = "dev"; AGENT_API_TOKEN = "dev"; LANGSMITH_TRACING = "false" }
+        Write-Host "Modo REAL: MCP contra AWS + Neon + Qdrant; LLM fake"
+    }
+    $mcp = Start-Svc "mcp" "$Root\services\mcp_server\.venv\Scripts\python.exe" @("-m", "steward_mcp") "$Root\services\mcp_server" $mcpEnv
     $procs += $mcp
     Wait-Health "http://127.0.0.1:8000/healthz" "mcp" $mcp
 
-    $agent = Start-Svc "agent" "$Root\services\agent_api\.venv\Scripts\python.exe" @("-m", "uvicorn", "steward_agents.app:app_factory", "--factory", "--host", "127.0.0.1", "--port", "8080") "$Root\services\agent_api" @{
-        LLM_MODE = "fake"; MCP_URL = "http://127.0.0.1:8000/mcp"; MCP_TOKEN = "dev"; AGENT_API_TOKEN = "dev"; DATABASE_URL = ""; LANGSMITH_TRACING = "false" }
+    $agent = Start-Svc "agent" "$Root\services\agent_api\.venv\Scripts\python.exe" @("-m", "steward_agents", "--host", "127.0.0.1", "--port", "8080") "$Root\services\agent_api" $agentEnv
     $procs += $agent
     Wait-Health "http://127.0.0.1:8080/healthz" "agent" $agent
 
@@ -66,6 +77,11 @@ try {
     Remove-Item Env:DOCENTE_PASS -ErrorAction SilentlyContinue
     foreach ($p in $procs) { Stop-Tree $p }
     Write-Host "Procesos detenidos."
+    if ($Real) {
+        Write-Host "Limpiando grants de prueba en AWS"
+        $env:AWS_PROFILE = "default"
+        & "$Root\services\mcp_server\.venv\Scripts\python.exe" "$Root\scripts\cleanup_grants.py" andres
+    }
 }
 if ($exit -eq 0) { Write-Host "SMOKE: PASS" -ForegroundColor Green } else { Write-Host "SMOKE: FAIL" -ForegroundColor Red }
 exit $exit
