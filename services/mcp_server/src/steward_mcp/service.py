@@ -258,6 +258,8 @@ class StewardService:
                 {
                     "tabla": p["tabla"],
                     "filtro": p["filtro"],
+                    "filtro_nombre": p.get("filtro_nombre"),
+                    "columnas_excluidas": p.get("columnas_excluidas") or [],
                     "expira_en": _iso(sol["expira_en"]) if sol else None,
                     "id_solicitud": str(sol["id"]) if sol else None,
                 }

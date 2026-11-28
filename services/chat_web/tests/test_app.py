@@ -41,6 +41,14 @@ def fake_agent(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"propuestas": []})
     if p == "/v1/bandeja/steward/decidir":
         return httpx.Response(200, json={"estado": "aplicada"})
+    if p == "/v1/lakehouse/tablas":
+        return httpx.Response(200, json={"tablas": [{"tabla": "silver_credito.cuentas_tarjeta"}]})
+    if p == "/v1/lakehouse/tabla/silver_credito.cuentas_tarjeta":
+        return httpx.Response(200, json={"tabla": "silver_credito.cuentas_tarjeta", "columnas": []})
+    if p == "/v1/lakehouse/mis-permisos":
+        return httpx.Response(200, json={"permisos": []})
+    if p == "/v1/lakehouse/probar":
+        return httpx.Response(200, json={"permitido": False, "error": "AccessDenied", "rol": "persona-andres"})
     if p == "/v1/bandeja/steward/tickets" and request.method == "GET":
         return httpx.Response(200, json={"tickets": [{"id": "TKT-ABC12345", "usuario": "valeria", "estado": "abierto"}]})
     if p == "/v1/bandeja/steward/tickets/cerrar":
@@ -234,3 +242,16 @@ def test_steward_tickets_proxy(client):
 def test_static_files_are_not_heuristically_cached(client):
     r = client.get("/static/app.js")
     assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+
+
+def test_lakehouse_proxy(client):
+    login(client)
+    client.post("/api/persona", json={"persona": "gob_steward"})
+    assert client.get("/api/lakehouse/tablas").json()["tablas"][0]["tabla"] == "silver_credito.cuentas_tarjeta"
+    assert client.get("/api/lakehouse/tabla/silver_credito.cuentas_tarjeta").status_code == 200
+    assert client.get("/api/lakehouse/tabla/x;drop").status_code == 422
+    assert client.post("/api/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"}).status_code == 403
+    client.post("/api/persona", json={"persona": "andres"})
+    r = client.post("/api/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"})
+    assert r.json()["permitido"] is False and SEEN[-1].headers["x-steward-user"] == "andres"
+    assert client.get("/api/lakehouse/mis-permisos").json() == {"permisos": []}

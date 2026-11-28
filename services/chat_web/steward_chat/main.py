@@ -68,6 +68,10 @@ class NoCacheStatic(StaticFiles):
         return resp
 
 
+class ProbarIn(BaseModel):
+    tabla: str = Field(pattern=r"^[a-z0-9_]+\.[a-z0-9_]+$")
+
+
 class TicketCloseIn(BaseModel):
     id_ticket: str = Field(pattern=r"^TKT-[A-Z0-9]{5,12}$")
     nota: str | None = Field(default=None, max_length=1000)
@@ -265,6 +269,25 @@ def create_app(
         data: StewardDecisionIn, p: dict = Depends(require_persona("steward"))
     ) -> JSONResponse:
         return await forward("POST", "/v1/bandeja/steward/decidir", p["id"], data.model_dump())
+
+    # Lakehouse: estado real en AWS (solo lectura). El usuario es siempre la persona de la sesion.
+    @app.get("/api/lakehouse/tablas")
+    async def lakehouse_tablas(p: dict = Depends(require_persona())) -> JSONResponse:
+        return await forward("GET", "/v1/lakehouse/tablas", p["id"])
+
+    @app.get("/api/lakehouse/tabla/{tabla}")
+    async def lakehouse_tabla(tabla: str, p: dict = Depends(require_persona())) -> JSONResponse:
+        if not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", tabla):
+            raise HTTPException(status_code=422, detail="tabla invalida (db.tabla)")
+        return await forward("GET", f"/v1/lakehouse/tabla/{tabla}", p["id"])
+
+    @app.get("/api/lakehouse/mis-permisos")
+    async def lakehouse_permisos(p: dict = Depends(require_persona("usuario"))) -> JSONResponse:
+        return await forward("GET", "/v1/lakehouse/mis-permisos", p["id"])
+
+    @app.post("/api/lakehouse/probar")
+    async def lakehouse_probar(data: ProbarIn, p: dict = Depends(require_persona("usuario"))) -> JSONResponse:
+        return await forward("POST", "/v1/lakehouse/probar", p["id"], data.model_dump())
 
     @app.get("/api/bandeja/steward/tickets")
     async def tickets_steward(

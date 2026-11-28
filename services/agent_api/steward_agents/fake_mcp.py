@@ -179,6 +179,9 @@ class FakeMCP:
         if path == "/admin/propuestas":
             rows = [x for x in self.propuestas.values() if not p.get("estado") or x["estado"] == p["estado"]]
             return {"propuestas": copy.deepcopy(rows)}
+        if path == "/admin/tablas":
+            return {"tablas": [{"tabla": t, "capa": m["capa"], "dominio": m["dominio"], "pais": m["pais"],
+                                "owner": m["owner"], "descripcion": m["descripcion"]} for t, m in sorted(self.catalog.items())]}
         return {"error": {"code": "ruta_desconocida", "mensaje": path}}
 
     async def admin_post(self, path: str, body: dict) -> dict:

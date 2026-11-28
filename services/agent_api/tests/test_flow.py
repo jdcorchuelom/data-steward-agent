@@ -316,3 +316,22 @@ async def test_ui_example_request_routes_to_acceso(client, deps):
     evs = await chat(client, "andres", "s-ui", "Necesito el historial de tarjetas de Panamá para un modelo de mora, 90 días")
     assert any(e.get("type") == "confirmacion" for e in evs), [e.get("type") for e in evs]
     assert not deps.storage.tickets
+
+
+async def test_lakehouse_endpoints(client, deps, mcp):
+    h = {"X-Steward-User": "andres"}
+    tablas = (await client.get("/v1/lakehouse/tablas", headers=h)).json()["tablas"]
+    assert any(t["tabla"] == "silver_credito.cuentas_tarjeta" for t in tablas)
+    d = (await client.get("/v1/lakehouse/tabla/silver_credito.cuentas_tarjeta", headers=h)).json()
+    assert d["owner"] and d["columnas"]
+    assert (await client.get("/v1/lakehouse/tabla/no_existe.tabla", headers=h)).status_code == 404
+    assert (await client.get("/v1/lakehouse/mis-permisos", headers=h)).json() == {"permisos": []}
+    r = (await client.post("/v1/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"}, headers=h)).json()
+    assert r["permitido"] is False and r["rol"] == "persona-andres"
+    assert r["consulta"] == 'SELECT * FROM "silver_credito"."cuentas_tarjeta" LIMIT 5'
+    assert ("verificar_acceso", {"usuario": "andres", "tabla": "silver_credito.cuentas_tarjeta"}) in mcp.calls
+    assert any(a["evento"] == "lakehouse_probar" for a in deps.storage.audit_rows)
+    # owners y steward no tienen rol persona-*; la tabla debe ser db.tabla
+    assert (await client.post("/v1/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"},
+                              headers={"X-Steward-User": "ow_riesgo"})).status_code == 403
+    assert (await client.post("/v1/lakehouse/probar", json={"tabla": "x; drop"}, headers=h)).status_code == 422

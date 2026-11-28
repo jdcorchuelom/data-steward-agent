@@ -31,6 +31,7 @@
       <button data-tab="chat" class="tab active">Chat</button>
       <button data-tab="owner" class="tab" id="tab-owner" hidden>Bandeja del owner</button>
       <button data-tab="steward" class="tab" id="tab-steward" hidden>Bandeja del steward</button>
+      <button data-tab="lakehouse" class="tab" id="tab-lakehouse">Lakehouse (AWS)</button>
     </nav>
 
     <main>
@@ -56,6 +57,22 @@
           <select id="tickets-estado"><option value="abierto">Abiertos</option><option value="cerrado">Cerrados</option><option value="todos">Todos</option></select>
           <button id="tickets-refresh" class="ghost">Actualizar</button></div>
         <div id="tickets-list"></div>
+      </section>
+
+      <section id="view-lakehouse" hidden>
+        <p class="muted small">Estado real en AWS, leído en vivo: Glue + Lake Formation (LF-Tags y data cell filters) + Athena. Solo lectura.</p>
+        <div class="row"><h2>Catálogo y LF-Tags</h2></div>
+        <div class="lk-pick">
+          <select id="lk-tabla" aria-label="Tabla"></select>
+          <button id="lk-ver" class="ghost">Ver tags</button>
+          <button id="lk-probar" hidden>Probar consulta</button>
+        </div>
+        <div id="lk-detalle"></div>
+        <div id="lk-resultado"></div>
+        <div id="lk-permisos-box" hidden>
+          <div class="row"><h2>Mis accesos vigentes</h2><button id="lk-permisos-refresh" class="ghost">Actualizar</button></div>
+          <div id="lk-permisos"></div>
+        </div>
       </section>
     </main>
   </div>

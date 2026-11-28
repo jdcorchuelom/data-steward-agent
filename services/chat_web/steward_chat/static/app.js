@@ -77,9 +77,10 @@ async function choosePersona(id) {
 
 function switchTab(name) {
   for (const b of document.querySelectorAll(".tab")) b.classList.toggle("active", b.dataset.tab === name);
-  for (const n of ["chat", "owner", "steward"]) $("view-" + n).hidden = n !== name;
+  for (const n of ["chat", "owner", "steward", "lakehouse"]) $("view-" + n).hidden = n !== name;
   if (name === "owner") loadOwner();
   if (name === "steward") { loadSteward(); loadTickets(); }
+  if (name === "lakehouse") loadLakehouse();
 }
 for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => switchTab(b.dataset.tab));
 
@@ -310,6 +311,103 @@ async function loadTickets() {
   } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
 }
 $("tickets-refresh").addEventListener("click", loadTickets);
+
+// ---------- Lakehouse (AWS real, solo lectura) ----------
+const esUsuario = () => state.persona && state.persona.tipo === "usuario";
+
+function tagCell(key, value) {
+  const v = value || "no";
+  const cls = v === "no" ? "" : (v === "restringido" || v === "directa") ? "bad" : "warn";
+  return el("span", "tag " + cls, key + "=" + v);
+}
+
+function tabla(headers, rows) {
+  const wrap = el("div", "lk-scroll"), t = el("table", "lk"), thead = el("tr");
+  for (const h of headers) thead.appendChild(el("th", "", h));
+  t.appendChild(thead);
+  for (const r of rows) {
+    const tr = el("tr");
+    for (const c of r) { const td = el("td"); if (c instanceof Node) td.appendChild(c); else td.textContent = c == null ? "" : String(c); tr.appendChild(td); }
+    t.appendChild(tr);
+  }
+  wrap.appendChild(t);
+  return wrap;
+}
+
+async function loadLakehouse() {
+  $("lk-probar").hidden = !esUsuario();
+  $("lk-permisos-box").hidden = !esUsuario();
+  $("lk-probar").textContent = esUsuario() ? "Probar consulta como " + state.persona.id : "Probar consulta";
+  const sel = $("lk-tabla");
+  if (!sel.options.length) {
+    try {
+      const d = await api("/api/lakehouse/tablas");
+      for (const t of d.tablas || []) {
+        const o = el("option", "", t.tabla + "  ·  " + t.capa + " · " + t.pais + " · " + t.owner); o.value = t.tabla; sel.appendChild(o);
+      }
+      if ([...sel.options].some((o) => o.value === "silver_credito.cuentas_tarjeta")) sel.value = "silver_credito.cuentas_tarjeta";
+    } catch (e) { $("lk-detalle").replaceChildren(el("p", "error", e.message)); return; }
+  }
+  verTabla();
+  if (esUsuario()) loadPermisos();
+}
+
+async function verTabla() {
+  const box = $("lk-detalle"), t = $("lk-tabla").value;
+  $("lk-resultado").replaceChildren();
+  if (!t) return;
+  box.replaceChildren(el("p", "muted", "Leyendo Glue y Lake Formation…"));
+  try {
+    const d = await api("/api/lakehouse/tabla/" + encodeURIComponent(t));
+    const it = el("div", "item");
+    it.appendChild(el("strong", "", d.tabla));
+    it.appendChild(el("p", "muted small", "capa=" + d.capa + " · dominio=" + d.dominio + " · pais=" + d.pais + " · owner=" + d.owner));
+    it.appendChild(tabla(["Columna", "Tipo", "PII", "Financiero", "Descripción"],
+      (d.columnas || []).map((c) => [c.name, c.type, tagCell("pii", c.pii), tagCell("fin_sensible", c.fin_sensible), c.descripcion || ""])));
+    box.replaceChildren(it);
+  } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
+}
+
+async function probarConsulta() {
+  const box = $("lk-resultado"), t = $("lk-tabla").value, btn = $("lk-probar");
+  btn.disabled = true;
+  box.replaceChildren(el("p", "muted", "Ejecutando en Athena con el rol persona-" + state.persona.id + "…"));
+  try {
+    const r = await api("/api/lakehouse/probar", { method: "POST", body: { tabla: t } });
+    const it = el("div", "item lk-result " + (r.permitido ? "allowed" : "denied"));
+    it.appendChild(el("strong", "", r.permitido ? "Permitido por Lake Formation" : "Denegado por Lake Formation"));
+    const sql = el("code", "sql"); sql.textContent = r.consulta + "\n-- rol IAM: " + r.rol + "  ·  workgroup: wg_governance"; it.appendChild(sql);
+    if (!r.permitido) {
+      it.appendChild(el("p", "", r.error || "Sin permisos"));
+      it.appendChild(el("p", "muted small", "Pide el acceso en el Chat; cuando el owner apruebe, vuelve a probar: la misma consulta devolverá solo las filas y columnas del grant."));
+    } else {
+      it.appendChild(el("p", "muted small", "Países visibles: " + (r.paises_visibles || []).join(", ") +
+        " · columnas visibles: " + (r.columnas_visibles || []).length + " · filas: " + (r.filas_muestra || 0) +
+        " · valores PII/financieros enmascarados (***)"));
+      const cols = r.columnas_visibles || [];
+      it.appendChild(tabla(cols, (r.muestra || []).map((row) => cols.map((c) => row[c]))));
+    }
+    box.replaceChildren(it);
+  } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
+  finally { btn.disabled = false; }
+}
+
+async function loadPermisos() {
+  const box = $("lk-permisos"); box.replaceChildren(el("p", "muted", "Leyendo data cell filters…"));
+  try {
+    const d = await api("/api/lakehouse/mis-permisos");
+    const ps = d.permisos || [];
+    if (!ps.length) { box.replaceChildren(el("p", "muted", "Sin accesos vigentes en Lake Formation.")); return; }
+    box.replaceChildren(tabla(["Tabla", "Filtro de filas", "Columnas excluidas", "Vence", "Solicitud"],
+      ps.map((p) => [p.tabla, p.filtro || "todas las filas", (p.columnas_excluidas || []).join(", ") || "ninguna",
+        p.expira_en ? new Date(p.expira_en).toLocaleDateString() : "", p.id_solicitud || ""])));
+  } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
+}
+
+$("lk-ver").addEventListener("click", verTabla);
+$("lk-tabla").addEventListener("change", verTabla);
+$("lk-probar").addEventListener("click", probarConsulta);
+$("lk-permisos-refresh").addEventListener("click", loadPermisos);
 $("tickets-estado").addEventListener("change", loadTickets);
 
 boot().catch(() => showLogin());

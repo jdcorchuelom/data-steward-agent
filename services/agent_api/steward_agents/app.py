@@ -8,11 +8,13 @@ import logging
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Path as FPath
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import bandeja
 from .deps import Deps, build_deps
+from .mcp_gateway import MCPUnavailable
 from .service import ChatService
 
 log = logging.getLogger("steward.api")
@@ -47,6 +49,10 @@ class StewardDecisionIn(BaseModel):
     aprobar: bool
     pii: Literal["no", "indirecta", "directa"] | None = None
     fin_sensible: Literal["no", "confidencial", "restringido"] | None = None
+
+
+class ProbarIn(BaseModel):
+    tabla: str = Field(pattern=r"^[a-z0-9_]+\.[a-z0-9_]+$")
 
 
 class TicketCloseIn(BaseModel):
@@ -199,6 +205,47 @@ def create_app(deps: Deps | None = None) -> FastAPI:
     async def steward_decide(body: StewardDecisionIn, who=Depends(auth_any)):
         user = require_steward(who)
         return await bandeja.steward_decide(deps, user, body.id_propuesta, body.aprobar, body.pii, body.fin_sensible)
+
+    # ------------------------------------------------ Lakehouse (solo lectura, sin LLM)
+    # Evidencia del estado real en AWS para quien no tiene consola: tags vivos de Lake Formation,
+    # grants vigentes y un SELECT en Athena con el rol IAM de la persona.
+    async def mcp_or_502(coro):
+        try:
+            res = await coro
+        except MCPUnavailable as e:
+            raise HTTPException(502, f"MCP no disponible: {e}") from e
+        if isinstance(res, dict) and isinstance(res.get("error"), dict):
+            code = res["error"].get("code", "")
+            raise HTTPException(404 if "no_existe" in code or "no_encontrada" in code else 400, res["error"].get("mensaje", code))
+        return res
+
+    @app.get("/v1/lakehouse/tablas")
+    async def lakehouse_tablas(who=Depends(auth_any)):
+        return await mcp_or_502(deps.mcp.admin_get("/admin/tablas"))
+
+    @app.get("/v1/lakehouse/tabla/{tabla}")
+    async def lakehouse_tabla(tabla: str = FPath(pattern=r"^[a-z0-9_]+\.[a-z0-9_]+$"), who=Depends(auth_any)):
+        return await mcp_or_502(deps.mcp.call_tool("describir_tabla", {"tabla": tabla}))
+
+    def require_usuario(who) -> str:
+        user, kind = who
+        if kind != "usuario":
+            raise HTTPException(403, "solo los usuarios de datos tienen rol persona-* en AWS")
+        return user
+
+    @app.get("/v1/lakehouse/mis-permisos")
+    async def lakehouse_permisos(who=Depends(auth_any)):
+        user = require_usuario(who)
+        return await mcp_or_502(deps.mcp.call_tool("permisos_actuales", {"usuario": user}))
+
+    @app.post("/v1/lakehouse/probar")
+    async def lakehouse_probar(body: ProbarIn, who=Depends(auth_any)):
+        user = require_usuario(who)
+        res = await mcp_or_502(deps.mcp.call_tool("verificar_acceso", {"usuario": user, "tabla": body.tabla}))
+        await deps.storage.audit("lakehouse_probar", user, None, None, None,
+                                 {"tabla": body.tabla, "permitido": bool(res.get("permitido"))})
+        db, name = body.tabla.split(".", 1)
+        return {**res, "consulta": f'SELECT * FROM "{db}"."{name}" LIMIT 5', "rol": f"persona-{user}"}
 
     @app.get("/v1/bandeja/steward/tickets")
     async def steward_tickets(estado: Literal["abierto", "cerrado", "todos"] = "abierto", who=Depends(auth_any)):

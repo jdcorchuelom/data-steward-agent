@@ -4,7 +4,9 @@
 # Modo -Real: MCP contra AWS real (perfil default), Neon y Qdrant de .env; el LLM sigue en fake. Al final
 # revoca los grants de prueba de andres. Uso (carga .env sin imprimir valores):
 #   powershell -File scripts\Invoke-WithEnv.ps1 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke_local.ps1 -Real
-param([switch]$Real)
+# Modo -Serve: levanta los servicios y los deja corriendo para probar en el navegador (http://127.0.0.1:8081);
+# la clave de prueba del docente se escribe en -PassFile (nunca en pantalla). Ctrl+C o matar el proceso para salir.
+param([switch]$Real, [switch]$Serve, [string]$PassFile = "")
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Logs = Join-Path ([IO.Path]::GetTempPath()) "steward-smoke"
@@ -68,8 +70,15 @@ try {
 
     $env:AGENT_URL = "http://127.0.0.1:8080"; $env:AGENT_TOKEN = "dev"; $env:CHAT_URL = "http://127.0.0.1:8081"
     $env:DOCENTE_USER = "docente"; $env:DOCENTE_PASS = $docPass
-    & "$Root\services\agent_api\.venv\Scripts\python.exe" "$Root\scripts\smoke_local.py"
-    $exit = $LASTEXITCODE
+    if ($Serve) {
+        if ($PassFile) { [IO.File]::WriteAllText($PassFile, $docPass, (New-Object Text.UTF8Encoding $false)) }
+        Write-Host "SERVE: chat en http://127.0.0.1:8081 (usuario docente). Esperando a que se detenga chat_web..."
+        Wait-Process -Id $chat.Id
+        $exit = 0
+    } else {
+        & "$Root\services\agent_api\.venv\Scripts\python.exe" "$Root\scripts\smoke_local.py"
+        $exit = $LASTEXITCODE
+    }
 } catch {
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
     $exit = 1

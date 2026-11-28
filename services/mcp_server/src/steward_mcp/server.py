@@ -332,6 +332,16 @@ def create_app(settings: Settings | None = None, service: StewardService | None 
         )
         return JSONResponse({"solicitudes": _jsonable(rows)})
 
+    @mcp.custom_route("/admin/tablas", methods=["GET"])
+    async def admin_tablas(_: Request) -> JSONResponse:
+        """Indice del catalogo para la pestana Lakehouse (los tags vivos salen de describir_tabla)."""
+        tablas = [
+            {"tabla": t.fqn, "capa": t.capa, "dominio": t.dominio, "pais": t.pais, "owner": t.owner,
+             "descripcion": t.descripcion}
+            for t in svc.catalog.tables()
+        ]
+        return JSONResponse({"tablas": sorted(tablas, key=lambda x: x["tabla"])})
+
     @mcp.custom_route("/admin/propuestas", methods=["GET"])
     async def admin_propuestas(request: Request) -> JSONResponse:
         rows = await anyio.to_thread.run_sync(lambda: svc.store.listar_propuestas(request.query_params.get("estado")))
