@@ -229,3 +229,8 @@ def test_steward_tickets_proxy(client):
     r = client.post("/api/bandeja/steward/tickets/cerrar", json={"id_ticket": "TKT-ABC12345", "nota": "ok"})
     assert r.json()["estado"] == "cerrado"
     assert client.post("/api/bandeja/steward/tickets/cerrar", json={"id_ticket": "x; drop"}).status_code == 422
+
+
+def test_static_files_are_not_heuristically_cached(client):
+    r = client.get("/static/app.js")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"

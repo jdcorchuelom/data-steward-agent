@@ -58,6 +58,16 @@ class StewardDecisionIn(BaseModel):
     fin_sensible: str | None = None
 
 
+class NoCacheStatic(StaticFiles):
+    """app.js/style.css sin cache heuristica: tras un despliegue el navegador revalida (ETag) y no
+    queda con la UI vieja."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
 class TicketCloseIn(BaseModel):
     id_ticket: str = Field(pattern=r"^TKT-[A-Z0-9]{5,12}$")
     nota: str | None = Field(default=None, max_length=1000)
@@ -270,7 +280,7 @@ def create_app(
     async def root() -> FileResponse:
         return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", NoCacheStatic(directory=STATIC), name="static")
     return app
 
 
