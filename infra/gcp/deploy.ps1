@@ -119,10 +119,13 @@ function Step-Secrets {
     if (-not $hash) {
         $pw = Get-Cfg "DOCENTE_PASSWORD"
         if (-not $pw) { $pw = Read-SecretValue "clave del docente" }
-        $py = "import bcrypt,sys; print(bcrypt.hashpw(sys.stdin.read().encode(), bcrypt.gensalt(12)).decode())"
+        # La clave viaja por una variable de entorno del proceso (Unicode intacto), no por argumentos ni stdin:
+        # el pipe de PowerShell 5.1 agrega CRLF y recodifica a la pagina de la consola, y el hash no coincidia.
+        $py = "import bcrypt,os; print(bcrypt.hashpw(os.environ['STEWARD_PW_TMP'].encode('utf-8'), bcrypt.gensalt(12)).decode())"
         $venvPy = Join-Path $PSScriptRoot "..\..\services\chat_web\.venv\Scripts\python.exe"
         $exe = if (Test-Path $venvPy) { $venvPy } else { "py" }
-        $hash = ($pw | & $exe -c $py).Trim()   # la clave viaja por stdin, no por argumentos
+        $env:STEWARD_PW_TMP = $pw
+        try { $hash = (& $exe -c $py).Trim() } finally { Remove-Item Env:STEWARD_PW_TMP -ErrorAction SilentlyContinue }
         if (-not $hash.StartsWith('$2')) { throw "No se pudo generar el hash bcrypt (instala bcrypt: pip install bcrypt)" }
     }
     Set-SecretValue "docente-pass-hash" $hash
