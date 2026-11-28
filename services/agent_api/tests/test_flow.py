@@ -273,3 +273,24 @@ async def test_old_agent_token_header_is_rejected(client, deps):
 async def test_ticket_tool_uses_storage(client, deps):
     evs = await chat(client, "valeria", "t", "hola, necesito ayuda con algo raro")
     assert deps.storage.tickets and deps.storage.tickets[0]["equipo"] == "gobierno_datos"
+
+
+async def test_permitted_access_with_error_none_is_not_a_fallback():
+    """El MCP real devuelve "error": None cuando el acceso esta permitido: no debe caer al fallback."""
+    import httpx
+    from conftest import make_deps
+    from steward_agents.app import create_app
+    from steward_agents.fake_mcp import FakeMCP
+
+    class PermitMCP(FakeMCP):
+        def t_verificar_acceso(self, usuario, tabla):
+            return {"permitido": True, "error": None, "columnas_visibles": ["id_cuenta", "pais_iso"],
+                    "filas_muestra": 1, "paises_visibles": ["PA"], "muestra": [{"id_cuenta": "c1", "pais_iso": "PA"}]}
+
+    d = make_deps()
+    d.mcp = PermitMCP(skills_dir=d.settings.skills_dir)
+    c = httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app(d)), base_url="http://t")
+    evs = await chat(c, "andres", "s-permit", "Verifica si tengo acceso a silver_credito.cuentas_tarjeta")
+    texto = " ".join(e.get("texto", "") for e in evs if e.get("type") == "message")
+    assert "permitido" in texto and "PA" in texto
+    assert not d.storage.tickets

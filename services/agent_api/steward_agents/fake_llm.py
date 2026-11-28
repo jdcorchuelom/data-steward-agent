@@ -121,7 +121,7 @@ class FakeLLM:
             return "end_turn", _text(f"No es posible por la regla {_rid(r)}: {r['resumen']}")
         if "verificar_acceso" in res:
             v = res["verificar_acceso"]
-            if "error" in v and not isinstance(v.get("error"), str):
+            if isinstance(v.get("error"), dict):  # error del MCP; "error": None = acceso permitido
                 return "end_turn", _text("No pude verificar el acceso: " + v["error"].get("mensaje", ""))
             if not v.get("permitido"):
                 return "end_turn", _text(f"Verifiqué tu acceso: no está permitido hoy ({v.get('error') or 'sin permisos'}). "

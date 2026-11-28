@@ -119,8 +119,11 @@ def s5():
     muestra = r.get("muestra") or []
     paises = r.get("paises_visibles") or []
     solo_pa = paises == ["PA"] and all((row.get("pais_iso") in (None, "PA")) for row in muestra)
-    ok = r.get("permitido") is True and solo_pa and "pan_token" not in cols and "pan_token" not in json.dumps(muestra)
-    return ok, f"permitido={r.get('permitido')} paises={paises} filas={len(muestra)} pan_token_visible={'pan_token' in cols}"
+    sin_fallback = "no puedo procesar tu consulta" not in texto(evs)  # la respuesta al usuario, no solo la tool
+    ok = (r.get("permitido") is True and solo_pa and "pan_token" not in cols
+          and "pan_token" not in json.dumps(muestra) and sin_fallback)
+    return ok, (f"permitido={r.get('permitido')} paises={paises} filas={len(muestra)} "
+                f"pan_token_visible={'pan_token' in cols} respuesta_ok={sin_fallback}")
 
 
 def s6():
