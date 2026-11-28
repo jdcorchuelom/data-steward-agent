@@ -34,6 +34,23 @@ class Deps:
     skills_ts: float = 0.0
     store: Any = None          # langgraph BaseStore (memoria de largo plazo por usuario)
     checkpointer: Any = None
+    catalog_tables: frozenset = frozenset()   # nombres db.tabla del catalogo real (MCP /admin/tablas); se reasigna
+    catalog_ts: float = 0.0
+
+    async def ensure_catalog_tables(self, ttl: float = 600.0) -> set:
+        """Tablas que existen de verdad: el guardrail de salida acepta cualquier tabla real (aunque se haya
+        visto en un turno anterior) y sigue bloqueando las inventadas. Si el MCP falla, queda lo ultimo cargado."""
+        if self.catalog_tables and time.time() - self.catalog_ts < ttl:
+            return self.catalog_tables
+        try:
+            res = await self.mcp.admin_get("/admin/tablas")
+            tablas = frozenset(str(t["tabla"]).lower() for t in (res.get("tablas") or [])
+                               if isinstance(t, dict) and t.get("tabla"))
+            if tablas:
+                self.catalog_tables, self.catalog_ts = tablas, time.time()
+        except Exception as e:  # noqa: BLE001
+            log.warning("catalogo no disponible para el guardrail de salida (%s)", type(e).__name__)
+        return self.catalog_tables
 
     async def ensure_skills_menu(self, ttl: float = 300.0) -> str:
         if self.skills_menu and time.time() - self.skills_ts < ttl:

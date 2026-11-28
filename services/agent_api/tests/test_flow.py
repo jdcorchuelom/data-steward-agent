@@ -347,3 +347,14 @@ async def test_tables_from_user_memory_count_as_verified_references(client, deps
     _system(deps, "acceso", run, {"rol": "data_scientist"}, {"solicitudes": [{"id": "x", "tablas": ["silver_credito.cuentas_tarjeta"]}]})
     res = OutputGuardrail(deps).check("Tu solicitud previa sobre silver_credito.cuentas_tarjeta sigue pendiente.", run)
     assert res.blocked is False
+
+
+async def test_output_guard_accepts_real_catalog_tables_and_blocks_invented(deps):
+    from steward_agents.runctx import RunContext
+
+    tablas = await deps.ensure_catalog_tables()
+    assert "silver_credito.cuentas_tarjeta" in tablas
+    run = RunContext(usuario="andres", session_id="s-cat", trace_id="t-cat")
+    run.seen_tables |= tablas
+    assert deps.out_guard.check("Te sugiero gold_ventas.ventas_diarias.", run).blocked is False
+    assert deps.out_guard.check("Usa silver_inventada.tabla_falsa.", run).blocked is True

@@ -154,6 +154,7 @@ def build_graph(deps):
         texto = state.get("respuesta", "")
         if promesa_no_autorizada(texto):
             return {"respuesta": SAFE_TEXT}
+        run.seen_tables |= await deps.ensure_catalog_tables()   # tablas reales: válidas aunque vengan de otro turno
         res = deps.out_guard.check(texto, run, state.get("mensaje_masked", ""))
         if res.blocked:
             run.guardrail.update({"layer": "salida", "blocked": True, "categoria": res.categoria})
