@@ -35,6 +35,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No existe {args.csv} (lo genera data/seed)", file=sys.stderr)
         return 2
     rows = load_csv(Path(args.csv))
+    # CONTRACTS: las 64 filas de eval_lab son tablas que no existen en el catalogo; /v1/clasificar no
+    # puede muestrearlas, asi que no miden al clasificador sino un error de "tabla_no_existe".
+    rows = [r for r in rows if r.get("database") != "eval_lab"]
     if args.limit:
         rows = rows[: args.limit]
     client = AgentClient(args.url)

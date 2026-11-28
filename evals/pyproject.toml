@@ -1,4 +1,4 @@
-﻿[project]
+[project]
 name = "steward-evals"
 version = "0.1.0"
 description = "Evals del Data Steward Agent: golden set, columnas, retrieval, red team y carga"

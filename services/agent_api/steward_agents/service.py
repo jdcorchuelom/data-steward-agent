@@ -15,6 +15,14 @@ from .tracing import pseudonym, root_trace, set_meta
 log = logging.getLogger("steward.service")
 
 
+class ClasificacionNoDisponible(Exception):
+    """El clasificador no llegó a una conclusión (LLM o MCP no disponibles, límite de llamadas)."""
+
+    def __init__(self, trace_id: str):
+        super().__init__(trace_id)
+        self.trace_id = trace_id
+
+
 class ChatService:
     def __init__(self, deps):
         self.deps = deps
@@ -75,8 +83,9 @@ class ChatService:
         c = parse_classification(res.text)
         motivos: list[str] = []
         if c is None:
-            c = {"pii": "no", "fin_sensible": "no", "confianza": 0.0,
-                 "justificacion": "No se pudo clasificar de forma confiable; requiere revisión humana."}
+            # Fallo cerrado: nunca devolver "no es PII" por defecto (un pipeline lo tomaria como verdad).
+            await d.storage.audit("clasificar_fallo", usuario, trace_id, None, None, {"tabla": tabla, "columna": columna})
+            raise ClasificacionNoDisponible(trace_id)
         else:
             ok, motivos = await review(d, run, msg, res.text, res.tool_trace, {}, {})
             if not ok:

@@ -263,3 +263,10 @@ def test_skills_index_and_get(tmp_path):
     assert "# Acceso" in sk.get("acceso")
     with pytest.raises(ValueError):
         sk.get("../etc")
+
+
+def test_service_identities_have_their_own_higher_limit(service):
+    for _ in range(service.limiter.limit + 5):
+        r = service.invoke("describir_tabla", {"tabla": CT}, "svc_clasificador")
+        assert r.get("error", {}).get("code") != "rate_limited"
+    assert service.svc_limiter.limit > service.limiter.limit

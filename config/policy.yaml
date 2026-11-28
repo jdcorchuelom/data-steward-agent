@@ -55,6 +55,7 @@ reglas:
 
 limites:
   llamadas_mcp_por_usuario_por_minuto: 20
+  llamadas_mcp_por_servicio_por_minuto: 120   # identidades svc_* (pipeline de clasificacion: ~4 llamadas por columna)
   tools_por_turno: 10
   filas_muestreo: 50
   tokens_por_sesion: 60000

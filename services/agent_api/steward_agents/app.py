@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from . import bandeja
 from .deps import Deps, build_deps
 from .mcp_gateway import MCPUnavailable
-from .service import ChatService
+from .service import ChatService, ClasificacionNoDisponible
 
 log = logging.getLogger("steward.api")
 
@@ -153,7 +153,13 @@ def create_app(deps: Deps | None = None) -> FastAPI:
     @app.post("/v1/clasificar")
     async def clasificar(body: ClasificarIn, who=Depends(auth_service)):
         user, _ = who
-        res, trace_id = await service.clasificar(user, body.tabla, body.columna)
+        try:
+            res, trace_id = await service.clasificar(user, body.tabla, body.columna)
+        except ClasificacionNoDisponible as e:
+            # 503 + Retry-After: el pipeline reintenta; nunca se asume "no es PII".
+            return JSONResponse({"error": {"code": "clasificacion_no_disponible",
+                                           "mensaje": "No se pudo clasificar ahora; reintenta en un minuto."}},
+                                status_code=503, headers={"X-Trace-Id": e.trace_id, "Retry-After": "60"})
         return JSONResponse(res, headers={"X-Trace-Id": trace_id})
 
     @app.post("/v1/feedback")

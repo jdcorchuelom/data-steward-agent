@@ -358,3 +358,12 @@ async def test_output_guard_accepts_real_catalog_tables_and_blocks_invented(deps
     run.seen_tables |= tablas
     assert deps.out_guard.check("Te sugiero gold_ventas.ventas_diarias.", run).blocked is False
     assert deps.out_guard.check("Usa silver_inventada.tabla_falsa.", run).blocked is True
+
+
+async def test_clasificar_fails_closed_with_503(client, monkeypatch):
+    import steward_agents.service as svc
+    monkeypatch.setattr(svc, "parse_classification", lambda _t: None)
+    r = await client.post("/v1/clasificar", json={"tabla": "silver_credito.cuentas_tarjeta", "columna": "cedula_cliente"},
+                          headers={"X-Steward-User": "svc_clasificador"})
+    assert r.status_code == 503
+    assert r.json()["error"]["code"] == "clasificacion_no_disponible" and r.headers["retry-after"] == "60"

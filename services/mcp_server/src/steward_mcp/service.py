@@ -165,6 +165,8 @@ class StewardService:
         self.clock = clock
         lim = engine.policy.get("limites", {})
         self.limiter = limiter or RateLimiter(int(lim.get("llamadas_mcp_por_usuario_por_minuto", 20)), 60.0)
+        # Identidades de servicio (svc_*, p. ej. el pipeline que clasifica columnas nuevas): limite propio.
+        self.svc_limiter = RateLimiter(int(lim.get("llamadas_mcp_por_servicio_por_minuto", 120)), 60.0)
         self.filas_muestreo = int(lim.get("filas_muestreo", 50))
         self.require_preview = require_preview
         self._previews: dict[str, float] = {}
@@ -185,10 +187,11 @@ class StewardService:
                     "usuario_no_coincide",
                     "El usuario autenticado no coincide con el argumento 'usuario'.",
                 )
-            if not self.limiter.allow(key):
+            limiter = self.svc_limiter if key.startswith("svc_") else self.limiter
+            if not limiter.allow(key):
                 raise StewardError(
                     "rate_limited",
-                    f"Limite de {self.limiter.limit} llamadas por minuto excedido; espera un momento.",
+                    f"Limite de {limiter.limit} llamadas por minuto excedido; espera un momento.",
                 )
             try:
                 result = getattr(self, "_" + tool)(args, detalle)
