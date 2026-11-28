@@ -49,6 +49,11 @@ class StewardDecisionIn(BaseModel):
     fin_sensible: Literal["no", "confidencial", "restringido"] | None = None
 
 
+class TicketCloseIn(BaseModel):
+    id_ticket: str = Field(pattern=r"^TKT-[A-Z0-9]{5,12}$")
+    nota: str | None = Field(default=None, max_length=1000)
+
+
 def sse(ev: dict) -> str:
     return f"event: {ev['type']}\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
 
@@ -194,6 +199,19 @@ def create_app(deps: Deps | None = None) -> FastAPI:
     async def steward_decide(body: StewardDecisionIn, who=Depends(auth_any)):
         user = require_steward(who)
         return await bandeja.steward_decide(deps, user, body.id_propuesta, body.aprobar, body.pii, body.fin_sensible)
+
+    @app.get("/v1/bandeja/steward/tickets")
+    async def steward_tickets(estado: Literal["abierto", "cerrado", "todos"] = "abierto", who=Depends(auth_any)):
+        require_steward(who)
+        tickets = await deps.storage.list_tickets(None if estado == "todos" else estado)
+        return {"tickets": tickets}
+
+    @app.post("/v1/bandeja/steward/tickets/cerrar")
+    async def steward_close_ticket(body: TicketCloseIn, who=Depends(auth_any)):
+        user = require_steward(who)
+        if not await deps.storage.close_ticket(body.id_ticket, user, body.nota):
+            raise HTTPException(404, "ticket no encontrado o ya cerrado")
+        return {"id_ticket": body.id_ticket, "estado": "cerrado"}
 
     return app
 

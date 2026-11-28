@@ -60,7 +60,8 @@ class FakeLLM:
         txt = normalize(_last_user_text(req))
         if re.search(r"clasific|\bpii\b|etiqueta", txt):
             a = "clasificador"
-        elif re.search(r"acceso|permiso|solicit|verific|necesito (ver|usar)|quiero (ver|usar|acceder)|autoriz", txt):
+        elif re.search(r"acceso|permiso|solicit|verific|necesito (ver|usar|el|la|los|las|datos)|quiero (ver|usar|acceder)"
+                       r"|autoriz|historial de", txt):
             a = "acceso"
         elif re.search(r"sensible|columna", txt):
             a = "clasificador"
@@ -198,7 +199,8 @@ class FakeLLM:
 
 
 KEYWORD_TABLES = [
-    (r"pagos? de (la )?tarjeta|historial de pagos|cuentas? de tarjeta|tarjeta de credito|mora", "silver_credito.cuentas_tarjeta"),
+    (r"pagos? de (la )?tarjeta|historial de (pagos|tarjetas?)|cuentas? de tarjeta|tarjetas? de credito|mora",
+     "silver_credito.cuentas_tarjeta"),
     (r"liquidacion", "silver_pagos.comercios"),
 ]
 PAIS_NOMBRES = {"panama": "PA", "colombia": "CO", "peru": "PE", "mexico": "MX", "espana": "ES"}

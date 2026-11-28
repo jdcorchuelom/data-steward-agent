@@ -294,3 +294,25 @@ async def test_permitted_access_with_error_none_is_not_a_fallback():
     texto = " ".join(e.get("texto", "") for e in evs if e.get("type") == "message")
     assert "permitido" in texto and "PA" in texto
     assert not d.storage.tickets
+
+
+async def test_steward_lists_and_closes_tickets(client, deps):
+    tid = await deps.storage.open_ticket("valeria", "No encuentro el dataset de devoluciones", "tr-1")
+    h = {"X-Steward-User": "gob_steward"}
+    r = await client.get("/v1/bandeja/steward/tickets", headers=h)
+    assert r.status_code == 200 and [t["id"] for t in r.json()["tickets"]] == [tid]
+    assert (await client.get("/v1/bandeja/steward/tickets", headers={"X-Steward-User": "andres"})).status_code == 403
+    r = await client.post("/v1/bandeja/steward/tickets/cerrar", json={"id_ticket": tid, "nota": "resuelto"}, headers=h)
+    assert r.status_code == 200 and r.json()["estado"] == "cerrado"
+    assert (await client.get("/v1/bandeja/steward/tickets", headers=h)).json()["tickets"] == []
+    cerrados = (await client.get("/v1/bandeja/steward/tickets?estado=cerrado", headers=h)).json()["tickets"]
+    assert [t["id"] for t in cerrados] == [tid]
+    again = await client.post("/v1/bandeja/steward/tickets/cerrar", json={"id_ticket": tid}, headers=h)
+    assert again.status_code == 404
+    assert any(a["evento"] == "ticket_cerrado" for a in deps.storage.audit_rows)
+
+
+async def test_ui_example_request_routes_to_acceso(client, deps):
+    evs = await chat(client, "andres", "s-ui", "Necesito el historial de tarjetas de Panamá para un modelo de mora, 90 días")
+    assert any(e.get("type") == "confirmacion" for e in evs), [e.get("type") for e in evs]
+    assert not deps.storage.tickets

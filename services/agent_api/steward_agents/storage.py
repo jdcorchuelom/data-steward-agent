@@ -40,9 +40,22 @@ class MemoryStorage:
     async def open_ticket(self, usuario: str, resumen: str, trace_id: str | None = None,
                           equipo: str = "gobierno_datos") -> str:
         tid = self._new_ticket_id()
-        self.tickets.append({"id": tid, "usuario": usuario, "equipo": equipo, "resumen": resumen, "trace_id": trace_id})
+        self.tickets.append({"id": tid, "usuario": usuario, "equipo": equipo, "resumen": resumen, "trace_id": trace_id,
+                             "estado": "abierto", "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
         await self.audit("ticket", usuario, trace_id, sha256(resumen), None, {"ticket": tid})
         return tid
+
+    async def list_tickets(self, estado: str | None = "abierto", limit: int = 50) -> list[dict]:
+        rows = [t for t in self.tickets if estado is None or t.get("estado", "abierto") == estado]
+        return list(reversed(rows))[:limit]
+
+    async def close_ticket(self, ticket_id: str, usuario: str, nota: str | None = None) -> bool:
+        for t in self.tickets:
+            if t["id"] == ticket_id and t.get("estado", "abierto") == "abierto":
+                t["estado"] = "cerrado"
+                await self.audit("ticket_cerrado", usuario, t.get("trace_id"), sha256(nota or ""), None, {"ticket": ticket_id})
+                return True
+        return False
 
     def _new_ticket_id(self) -> str:
         return f"TKT-{next(self._tk):05d}"
@@ -102,6 +115,23 @@ class PgStorage(MemoryStorage):
         except Exception as e:  # pragma: no cover
             log.error("ticket no persistido: %s", type(e).__name__)
         return tid
+
+    async def list_tickets(self, estado="abierto", limit=50) -> list[dict]:
+        sql = "SELECT id, ts, usuario, equipo, resumen, estado, trace_id FROM tickets"
+        params: tuple = ()
+        if estado is not None:
+            sql += " WHERE estado = %s"
+            params = (estado,)
+        rows = await self._exec(sql + " ORDER BY ts DESC LIMIT %s", params + (int(limit),), fetch=True) or []
+        return [{**r, "ts": r["ts"].isoformat() if r.get("ts") else None} for r in rows]
+
+    async def close_ticket(self, ticket_id, usuario, nota=None) -> bool:
+        rows = await self._exec("UPDATE tickets SET estado = 'cerrado' WHERE id = %s AND estado = 'abierto' "
+                                "RETURNING trace_id", (ticket_id,), fetch=True)
+        if not rows:
+            return False
+        await self.audit("ticket_cerrado", usuario, rows[0].get("trace_id"), sha256(nota or ""), None, {"ticket": ticket_id})
+        return True
 
     async def add_feedback(self, trace_id, usuario, ok, comentario) -> None:
         await self._exec("INSERT INTO feedback (trace_id, usuario, ok, comentario) VALUES (%s,%s,%s,%s)",

@@ -41,6 +41,10 @@ def fake_agent(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"propuestas": []})
     if p == "/v1/bandeja/steward/decidir":
         return httpx.Response(200, json={"estado": "aplicada"})
+    if p == "/v1/bandeja/steward/tickets" and request.method == "GET":
+        return httpx.Response(200, json={"tickets": [{"id": "TKT-ABC12345", "usuario": "valeria", "estado": "abierto"}]})
+    if p == "/v1/bandeja/steward/tickets/cerrar":
+        return httpx.Response(200, json={"id_ticket": "TKT-ABC12345", "estado": "cerrado"})
     return httpx.Response(404, json={"detail": "no"})
 
 
@@ -212,3 +216,16 @@ def test_idtoken_provider_caches():
     assert asyncio.run(p.get()) == "abc"
     assert asyncio.run(p.get()) == "abc"
     assert len(calls) == 1
+
+
+def test_steward_tickets_proxy(client):
+    login(client)
+    client.post("/api/persona", json={"persona": "andres"})
+    assert client.get("/api/bandeja/steward/tickets").status_code == 403
+    client.post("/api/persona", json={"persona": "gob_steward"})
+    r = client.get("/api/bandeja/steward/tickets?estado=todos")
+    assert r.json()["tickets"][0]["id"] == "TKT-ABC12345"
+    assert SEEN[-1].url.params["estado"] == "todos" and SEEN[-1].headers["x-steward-user"] == "gob_steward"
+    r = client.post("/api/bandeja/steward/tickets/cerrar", json={"id_ticket": "TKT-ABC12345", "nota": "ok"})
+    assert r.json()["estado"] == "cerrado"
+    assert client.post("/api/bandeja/steward/tickets/cerrar", json={"id_ticket": "x; drop"}).status_code == 422

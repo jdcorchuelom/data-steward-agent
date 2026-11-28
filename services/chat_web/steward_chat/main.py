@@ -8,6 +8,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 import bcrypt
 import httpx
@@ -55,6 +56,11 @@ class StewardDecisionIn(BaseModel):
     aprobar: bool
     pii: str | None = None
     fin_sensible: str | None = None
+
+
+class TicketCloseIn(BaseModel):
+    id_ticket: str = Field(pattern=r"^TKT-[A-Z0-9]{5,12}$")
+    nota: str | None = Field(default=None, max_length=1000)
 
 
 def verificar_password(password: str, hashed: str) -> bool:
@@ -249,6 +255,16 @@ def create_app(
         data: StewardDecisionIn, p: dict = Depends(require_persona("steward"))
     ) -> JSONResponse:
         return await forward("POST", "/v1/bandeja/steward/decidir", p["id"], data.model_dump())
+
+    @app.get("/api/bandeja/steward/tickets")
+    async def tickets_steward(
+        estado: Literal["abierto", "cerrado", "todos"] = "abierto", p: dict = Depends(require_persona("steward"))
+    ) -> JSONResponse:
+        return await forward("GET", f"/v1/bandeja/steward/tickets?estado={estado}", p["id"])
+
+    @app.post("/api/bandeja/steward/tickets/cerrar")
+    async def cerrar_ticket(data: TicketCloseIn, p: dict = Depends(require_persona("steward"))) -> JSONResponse:
+        return await forward("POST", "/v1/bandeja/steward/tickets/cerrar", p["id"], data.model_dump())
 
     @app.get("/")
     async def root() -> FileResponse:

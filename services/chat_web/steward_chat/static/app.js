@@ -79,7 +79,7 @@ function switchTab(name) {
   for (const b of document.querySelectorAll(".tab")) b.classList.toggle("active", b.dataset.tab === name);
   for (const n of ["chat", "owner", "steward"]) $("view-" + n).hidden = n !== name;
   if (name === "owner") loadOwner();
-  if (name === "steward") loadSteward();
+  if (name === "steward") { loadSteward(); loadTickets(); }
 }
 for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => switchTab(b.dataset.tab));
 
@@ -278,5 +278,38 @@ async function loadSteward() {
   } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
 }
 $("steward-refresh").addEventListener("click", loadSteward);
+
+async function loadTickets() {
+  const box = $("tickets-list"); box.replaceChildren(el("p", "muted", "Cargando…"));
+  try {
+    const estado = $("tickets-estado").value;
+    const d = await api("/api/bandeja/steward/tickets?estado=" + encodeURIComponent(estado));
+    box.replaceChildren();
+    const items = d.tickets || [];
+    if (!items.length) box.appendChild(el("p", "muted", estado === "abierto" ? "No hay tickets abiertos." : "No hay tickets."));
+    for (const t of items) {
+      const it = el("div", "item");
+      const when = t.ts ? new Date(t.ts).toLocaleString() : "";
+      it.appendChild(el("strong", "", t.id + " · " + (t.usuario || "") + " · " + (t.estado || "abierto")));
+      it.appendChild(el("p", "", t.resumen || ""));
+      it.appendChild(el("p", "muted small", when + (t.trace_id ? " · traza " + t.trace_id : "") + " · equipo " + (t.equipo || "")));
+      if ((t.estado || "abierto") === "abierto") {
+        const nota = el("input"); nota.placeholder = "Nota de cierre (opcional)";
+        const ok = el("button", "ok", "Cerrar ticket");
+        ok.onclick = async () => {
+          ok.disabled = true;
+          try {
+            const r = await api("/api/bandeja/steward/tickets/cerrar", { method: "POST", body: { id_ticket: t.id, nota: nota.value } });
+            it.replaceChildren(el("p", "", t.id + ": " + (r.estado || "cerrado")));
+          } catch (e) { ok.disabled = false; alert(e.message); }
+        };
+        const act = el("div", "actions"); act.append(nota, ok); it.appendChild(act);
+      }
+      box.appendChild(it);
+    }
+  } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
+}
+$("tickets-refresh").addEventListener("click", loadTickets);
+$("tickets-estado").addEventListener("change", loadTickets);
 
 boot().catch(() => showLogin());
