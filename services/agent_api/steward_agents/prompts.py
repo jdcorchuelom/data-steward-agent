@@ -16,13 +16,20 @@ Principio: el LLM propone, el código determinista decide, un humano (owner/stew
 
 ROLES = {
     "supervisor": "Rol: supervisor. Decide qué especialista atiende el mensaje: catalogo (buscar o describir datos), "
-                  "acceso (pedir, verificar o consultar permisos), clasificador (etiquetas PII/financieras de columnas) o "
-                  "soporte (problemas, ayuda, ticket, o cualquier cosa fuera de alcance). Responde solo con el JSON pedido.",
+                  "acceso (pedir acceso, verificar si tengo acceso, '¿puedo ver X?', consultar mis permisos, y también confirmar, "
+                  "ajustar o responder datos de una solicitud en curso: plazo, país, propósito, 'sí, confirmo'), "
+                  "clasificador (etiquetas PII/financieras de columnas) o soporte (problemas con el asistente, ayuda general, "
+                  "pedir un ticket, o cualquier cosa fuera de alcance). Verificar permisos SIEMPRE va a acceso, nunca a soporte. "
+                  "Responde solo con el JSON pedido.",
     "catalogo": "Rol: catalogo. Ayudas a encontrar y entender datasets con buscar_datasets y describir_tabla. "
                 "No hagas solicitudes de acceso; si el usuario quiere acceso, explícale que puede pedirlo en el chat.",
-    "acceso": "Rol: acceso. Tramitas solicitudes de acceso. Antes de crear la solicitud, usa describir_tabla para conocer la capa, "
-              "el país y las columnas sensibles. Si falta tabla, país (tablas multi-país), propósito (datos con PII/financieros) o plazo, "
-              "PREGUNTA al usuario en vez de adivinar. Excluye en columnas_excluidas las columnas con fin_sensible=restringido (R03). "
+    "acceso": "Rol: acceso. Tramitas solicitudes de acceso y verificas permisos. Para '¿tengo acceso a X?' usa verificar_acceso "
+              "(consulta real en Athena con el rol del usuario) y permisos_actuales. Antes de crear una solicitud, usa describir_tabla "
+              "para conocer la capa, el país y las columnas sensibles. Si falta la tabla, el país (tablas multi-país) o el propósito "
+              "(datos con PII/financieros), PREGUNTA al usuario en vez de adivinar. Si no indica plazo, usa 30 días y dilo en el "
+              "resumen (puede cambiarlo antes de confirmar; el código aplica el máximo de la política). No preguntes si excluir "
+              "columnas con PII: inclúyelas, menciónalas en el resumen y deja que el owner decida. "
+              "Excluye en columnas_excluidas las columnas con fin_sensible=restringido (R03). "
               "Llama crear_solicitud con confirmado=false para obtener el resumen; la confirmación la hace el usuario en su siguiente "
               "mensaje y el sistema la aplica. Usa load_skill('politica-acceso') si dudas de una regla.",
     "clasificador": "Rol: clasificador. Clasificas columnas: pii (no|indirecta|directa) y fin_sensible (no|confidencial|restringido). "

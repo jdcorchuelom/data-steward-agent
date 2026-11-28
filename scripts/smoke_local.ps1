@@ -6,7 +6,8 @@
 #   powershell -File scripts\Invoke-WithEnv.ps1 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke_local.ps1 -Real
 # Modo -Serve: levanta los servicios y los deja corriendo para probar en el navegador (http://127.0.0.1:8081);
 # la clave de prueba del docente se escribe en -PassFile (nunca en pantalla). Ctrl+C o matar el proceso para salir.
-param([switch]$Real, [switch]$Serve, [string]$PassFile = "")
+# Modo -LlmReal (con -Real): el agent_api usa Claude (ANTHROPIC_API_KEY de .env) en vez del simulador.
+param([switch]$Real, [switch]$Serve, [switch]$LlmReal, [string]$PassFile = "")
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Logs = Join-Path ([IO.Path]::GetTempPath()) "steward-smoke"
@@ -53,7 +54,11 @@ try {
         # sin DATABASE_URL/QDRANT_URL en la tabla: se heredan de .env
         $mcpEnv = @{ BACKEND_MODE = "aws"; AWS_AUTH_MODE = "sts"; AWS_PROFILE = "default"; MCP_TOKEN = "dev"; AUTH_MODE = "bearer"; HOST = "127.0.0.1"; PORT = "8000" }
         $agentEnv = @{ LLM_MODE = "fake"; MCP_URL = "http://127.0.0.1:8000/mcp"; MCP_TOKEN = "dev"; AGENT_API_TOKEN = "dev"; LANGSMITH_TRACING = "false" }
-        Write-Host "Modo REAL: MCP contra AWS + Neon + Qdrant; LLM fake"
+        if ($LlmReal) {
+            if (-not $env:ANTHROPIC_API_KEY) { throw "-LlmReal: falta ANTHROPIC_API_KEY en .env" }
+            $agentEnv.LLM_MODE = "real"
+        }
+        Write-Host "Modo REAL: MCP contra AWS + Neon + Qdrant; LLM $($agentEnv.LLM_MODE)"
     }
     $mcp = Start-Svc "mcp" "$Root\services\mcp_server\.venv\Scripts\python.exe" @("-m", "steward_mcp") "$Root\services\mcp_server" $mcpEnv
     $procs += $mcp
