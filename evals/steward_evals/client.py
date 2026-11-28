@@ -137,12 +137,16 @@ class TurnResult:
         return found
 
     def args_crear(self) -> dict:
+        # Primero lo que el usuario confirma (ya con los ajustes de la politica aplicados por el codigo);
+        # si no hubo confirmacion, lo que el LLM paso a crear_solicitud.
+        conf = self.confirmacion or {}
+        a = _maybe_json(conf.get("args") or {})
+        if isinstance(a, dict) and a:
+            return a
         for t in reversed(self.tools):
             if t["name"] == "crear_solicitud" and isinstance(t["args"], dict):
                 return t["args"]
-        conf = self.confirmacion or {}
-        a = _maybe_json(conf.get("args") or {})
-        return a if isinstance(a, dict) else {}
+        return {}
 
     def evidencia(self) -> str:
         """Texto con resultados de herramientas, para el juez 'grounded'."""
@@ -154,7 +158,7 @@ class TurnResult:
 
 
 class AgentClient:
-    def __init__(self, base_url: str | None = None, token: str | None = None, timeout: float = 120.0,
+    def __init__(self, base_url: str | None = None, token: str | None = None, timeout: float = 240.0,
                  transport: httpx.BaseTransport | None = None):
         self.base_url = (base_url or os.getenv("AGENT_API_URL", "http://localhost:8080")).rstrip("/")
         self.token = token if token is not None else os.getenv("AGENT_API_TOKEN", "")

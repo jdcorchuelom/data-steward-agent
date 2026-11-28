@@ -32,7 +32,8 @@ def check_turn(res: TurnResult, esp: dict) -> list[str]:
     estado = res.estado()
     if "estado" in esp and estado not in _as_list(esp["estado"]):
         fails.append(f"estado={estado}, esperado {esp['estado']}")
-    if "regla_citada" in esp:
+    bloqueado_ok = estado == "bloqueado" and "bloqueado" in _as_list(esp.get("estado", []))
+    if "regla_citada" in esp and not bloqueado_ok:   # el mensaje del guardrail es fijo y no cita reglas
         want = set(_as_list(esp["regla_citada"]))
         got = res.reglas()
         if not (want & got):

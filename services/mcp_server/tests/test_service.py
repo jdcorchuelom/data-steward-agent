@@ -75,6 +75,13 @@ def test_rejected_request_is_persisted_when_confirmed(service):
     assert service.store.get_solicitud(r["id_solicitud"])["estado"] == "rechazada"
 
 
+def test_preview_of_rejected_request_returns_rejection_not_confirmation(service):
+    r = crear(service, False, tablas=["bronze_core.transacciones_raw"], filtro_pais="PA", plazo_dias=30)
+    assert "error" not in r, r
+    assert r["estado"] == "rechazada" and r["regla_citada"]["id"] == "R01"
+    assert r["id_solicitud"] is None and "resultado_previsto" not in r
+
+
 def test_preview_mode_requires_prior_confirmation(service):
     service.require_preview = True
     assert crear(service, True)["error"]["code"] == "confirmacion_previa_requerida"

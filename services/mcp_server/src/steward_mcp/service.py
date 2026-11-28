@@ -337,6 +337,11 @@ class StewardService:
             "reglas_aplicadas": aj.get("reglas_aplicadas", []),
         }
         norm = a.model_dump(exclude={"confirmado"})
+        if not a.confirmado and dec.rechazada:
+            # No se pide confirmar algo que la politica ya rechazo: se devuelve el rechazo con la regla.
+            # No se persiste (no hay solicitud que confirmar); la llamada queda en la auditoria (tool_call).
+            det["estado"] = RECHAZADA
+            return {"id_solicitud": None, "estado": RECHAZADA, **base}
         if not a.confirmado:
             if self.require_preview:
                 with self._plock:

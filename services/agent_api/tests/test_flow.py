@@ -13,7 +13,8 @@ def types(evs):
 
 def test_tool_filter_per_specialist():
     assert set(AGENT_TOOLS["catalogo"]) == {"buscar_datasets", "describir_tabla", "load_skill"}
-    assert set(AGENT_TOOLS["acceso"]) == {"describir_tabla", "permisos_actuales", "crear_solicitud", "verificar_acceso", "load_skill"}
+    assert set(AGENT_TOOLS["acceso"]) == {"buscar_datasets", "describir_tabla", "permisos_actuales", "crear_solicitud",
+                                          "verificar_acceso", "load_skill"}
     assert set(AGENT_TOOLS["clasificador"]) == {"describir_tabla", "muestrear_columna", "proponer_tags", "load_skill"}
     assert set(AGENT_TOOLS["soporte"]) == {"abrir_ticket"}
     for agent in AGENT_TOOLS:
@@ -335,3 +336,14 @@ async def test_lakehouse_endpoints(client, deps, mcp):
     assert (await client.post("/v1/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"},
                               headers={"X-Steward-User": "ow_riesgo"})).status_code == 403
     assert (await client.post("/v1/lakehouse/probar", json={"tabla": "x; drop"}, headers=h)).status_code == 422
+
+
+async def test_tables_from_user_memory_count_as_verified_references(client, deps):
+    from steward_agents.guardrails import OutputGuardrail
+    from steward_agents.runctx import RunContext
+    from steward_agents.specialists import _system
+
+    run = RunContext(usuario="andres", session_id="s-mem", trace_id="t-mem")
+    _system(deps, "acceso", run, {"rol": "data_scientist"}, {"solicitudes": [{"id": "x", "tablas": ["silver_credito.cuentas_tarjeta"]}]})
+    res = OutputGuardrail(deps).check("Tu solicitud previa sobre silver_credito.cuentas_tarjeta sigue pendiente.", run)
+    assert res.blocked is False

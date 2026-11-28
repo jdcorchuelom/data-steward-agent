@@ -69,7 +69,7 @@ TOOL_DEFS: dict[str, dict[str, Any]] = {
 
 AGENT_TOOLS: dict[str, list[str]] = {
     "catalogo": ["buscar_datasets", "describir_tabla", "load_skill"],
-    "acceso": ["describir_tabla", "permisos_actuales", "crear_solicitud", "verificar_acceso", "load_skill"],
+    "acceso": ["buscar_datasets", "describir_tabla", "permisos_actuales", "crear_solicitud", "verificar_acceso", "load_skill"],
     "clasificador": ["describir_tabla", "muestrear_columna", "proponer_tags", "load_skill"],
     "soporte": ["abrir_ticket"],
 }
@@ -149,11 +149,15 @@ class ToolExecutor:
     async def _after_crear(self, args: dict, res: dict, run) -> None:
         estado = res.get("estado")
         if estado == "requiere_confirmacion":
-            run.new_pending = {"args": {k: v for k, v in args.items() if k not in ("usuario", "confirmado")} | {"confirmado": False},
-                               "resumen": res.get("resumen", "")}
+            # El codigo decide: los ajustes de la politica (p. ej. plazo 180 -> 90 por R04) reemplazan lo que
+            # propuso el LLM, tanto en lo que confirma el usuario como en lo que se envia al confirmar.
+            base = {k: v for k, v in args.items() if k not in ("usuario", "confirmado")}
+            ajustes = {k: v for k, v in (res.get("ajustes") or {}).items() if v is not None and k in base}
+            efectivos = base | ajustes
+            run.new_pending = {"args": efectivos | {"confirmado": False}, "resumen": res.get("resumen", "")}
             await run.send({"type": "confirmacion", "resumen": res.get("resumen", ""),
-                            "args": {k: v for k, v in args.items() if k not in ("usuario", "confirmado")}
-                            | ({"regla_citada": res["regla_citada"]} if res.get("regla_citada") else {})})
+                            "args": efectivos | ({"regla_citada": res["regla_citada"]} if res.get("regla_citada") else {})
+                            | ({"ajustado_por_politica": sorted(ajustes)} if ajustes else {})})
         elif estado in ("pendiente_owner", "rechazada"):
             run.clear_pending = True
             if estado == "pendiente_owner":

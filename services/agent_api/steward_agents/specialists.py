@@ -30,6 +30,10 @@ class SpecResult:
 def _system(deps, agent: str, run, perfil: dict, memoria: dict) -> list[dict]:
     stable = stable_prompt(agent, deps.settings.canary, deps.policy.tools_per_turn, deps.skills_menu)
     vol = volatile_context(run.usuario, perfil, memoria, run.confirm_turn, run.signals)
+    # Las tablas de las solicitudes previas (memoria del sistema, no del modelo) son referencias verificadas
+    # para el guardrail de salida: el agente puede mencionarlas sin volver a buscarlas.
+    for p in (memoria.get("solicitudes") or []):
+        run.seen_tables |= {t.lower() for t in p.get("tablas", []) if isinstance(t, str)}
     return [{"type": "text", "text": stable}, {"type": "text", "text": vol, "volatile": True}]
 
 
