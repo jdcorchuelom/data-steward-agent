@@ -22,6 +22,11 @@ substitutions:
   _ATHENA_RESULTS_S3: ""
   _MODEL_FAST: claude-haiku-5-5
   _MODEL_SMART: claude-sonnet-5-5
+  _LLM_MODE: real              # fake = demo sin Claude (sin créditos de API)
+  _LANGSMITH_TRACING: "true"   # false si no hay LANGSMITH_API_KEY
+  # Cloud Run -> AWS: el MCP pide un ID token de Google con esta audiencia y hace AssumeRoleWithWebIdentity.
+  # La trust policy de AWS compara accounts.google.com:aud (= claim azp = uniqueId de steward-runtime).
+  _AWS_WEB_IDENTITY_AUDIENCE: sts.amazonaws.com
 
 options:
   logging: CLOUD_LOGGING_ONLY
@@ -30,11 +35,12 @@ steps:
   # ---------- 1. imágenes ----------
   - id: build-mcp
     name: gcr.io/cloud-builders/docker
-    args: [build, -t, "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/steward-mcp:${_TAG}", services/mcp_server]
+    # contexto = raíz del repo (la imagen lleva config/, skills/ y data/catalog)
+    args: [build, -f, services/mcp_server/Dockerfile, -t, "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/steward-mcp:${_TAG}", "."]
     waitFor: ["-"]
   - id: build-agents
     name: gcr.io/cloud-builders/docker
-    args: [build, -t, "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/steward-agents:${_TAG}", services/agent_api]
+    args: [build, -f, services/agent_api/Dockerfile, -t, "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/steward-agents:${_TAG}", "."]
     waitFor: ["-"]
   - id: build-chat
     name: gcr.io/cloud-builders/docker
@@ -72,9 +78,23 @@ steps:
       - --cpu-boost
       - --timeout=300
       - --port=8000
-      - --set-env-vars=AUTH_MODE=none,BACKEND_MODE=aws,AWS_REGION=${_AWS_REGION},AWS_READER_ROLE_ARN=${_AWS_READER_ROLE_ARN},AWS_EXECUTOR_ROLE_ARN=${_AWS_EXECUTOR_ROLE_ARN},AWS_PERSONA_ROLE_PREFIX=${_AWS_PERSONA_ROLE_PREFIX},ATHENA_WORKGROUP=${_ATHENA_WORKGROUP},ATHENA_RESULTS_S3=${_ATHENA_RESULTS_S3},QDRANT_URL=${_QDRANT_URL}
+      - --set-env-vars=AUTH_MODE=none,BACKEND_MODE=aws,AWS_AUTH_MODE=web_identity,AWS_WEB_IDENTITY_AUDIENCE=${_AWS_WEB_IDENTITY_AUDIENCE},AWS_REGION=${_AWS_REGION},AWS_READER_ROLE_ARN=${_AWS_READER_ROLE_ARN},AWS_EXECUTOR_ROLE_ARN=${_AWS_EXECUTOR_ROLE_ARN},AWS_PERSONA_ROLE_PREFIX=${_AWS_PERSONA_ROLE_PREFIX},ATHENA_WORKGROUP=${_ATHENA_WORKGROUP},ATHENA_RESULTS_S3=${_ATHENA_RESULTS_S3},QDRANT_URL=${_QDRANT_URL}
       - --set-secrets=DATABASE_URL=database-url:latest,QDRANT_API_KEY=qdrant-api-key:latest
     waitFor: [push-mcp]
+
+  # agent_api se conecta al MCP al arrancar: steward-runtime debe poder invocarlo antes.
+  - id: invoker-mcp
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - services
+      - add-iam-policy-binding
+      - steward-mcp
+      - --region=${_REGION}
+      - --member=serviceAccount:${_RUNTIME_SA}@${PROJECT_ID}.iam.gserviceaccount.com
+      - --role=roles/run.invoker
+    waitFor: [deploy-mcp]
 
   # ---------- 3. agent_api (privado): necesita la URL del MCP ----------
   - id: deploy-agents
@@ -91,9 +111,22 @@ steps:
           --no-allow-unauthenticated \
           --min-instances=0 --max-instances=3 \
           --memory=2Gi --cpu=2 --cpu-boost --timeout=300 --concurrency=20 --port=8080 \
-          --set-env-vars="LLM_MODE=real,MODEL_FAST=${_MODEL_FAST},MODEL_SMART=${_MODEL_SMART},LANGSMITH_TRACING=true,LANGSMITH_PROJECT=${_LANGSMITH_PROJECT},MCP_URL=$${MCP_BASE}/mcp,MCP_AUDIENCE=$${MCP_BASE}" \
+          --set-env-vars="LLM_MODE=${_LLM_MODE},MODEL_FAST=${_MODEL_FAST},MODEL_SMART=${_MODEL_SMART},LANGSMITH_TRACING=${_LANGSMITH_TRACING},LANGSMITH_PROJECT=${_LANGSMITH_PROJECT},MCP_URL=$${MCP_BASE}/mcp,MCP_AUDIENCE=$${MCP_BASE}" \
           --set-secrets=ANTHROPIC_API_KEY=anthropic-api-key:latest,DATABASE_URL=database-url:latest,LANGSMITH_API_KEY=langsmith-api-key:latest,AGENT_API_TOKEN=agent-api-token:latest
-    waitFor: [push-agents, deploy-mcp]
+    waitFor: [push-agents, invoker-mcp]
+
+  - id: invoker-agents
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - services
+      - add-iam-policy-binding
+      - steward-agents
+      - --region=${_REGION}
+      - --member=serviceAccount:${_RUNTIME_SA}@${PROJECT_ID}.iam.gserviceaccount.com
+      - --role=roles/run.invoker
+    waitFor: [deploy-agents]
 
   # ---------- 4. chat_web (público): necesita la URL de agent_api ----------
   - id: deploy-chat
@@ -112,4 +145,4 @@ steps:
           --memory=512Mi --cpu=1 --timeout=300 --port=8080 \
           --set-env-vars="AGENT_API_URL=$${AGENTS_BASE},AGENT_API_AUDIENCE=$${AGENTS_BASE},DOCENTE_USER=${_DOCENTE_USER},COOKIE_SECURE=true" \
           --set-secrets=AGENT_API_TOKEN=agent-api-token:latest,SESSION_SECRET=session-secret:latest,DOCENTE_PASS_HASH=docente-pass-hash:latest
-    waitFor: [push-chat, deploy-agents]
+    waitFor: [push-chat, invoker-agents]

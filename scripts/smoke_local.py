@@ -24,8 +24,14 @@ SESSION = f"smoke-{uuid.uuid4().hex[:8]}"
 results: list[tuple[str, bool, str]] = []
 
 
+BEARER = os.environ.get("AGENT_BEARER", "")  # ID token de Google para el agent_api privado en Cloud Run
+
+
 def headers(user: str) -> dict[str, str]:
-    return {"X-Steward-User": user, "X-Service-Token": TOKEN}
+    h = {"X-Steward-User": user, "X-Service-Token": TOKEN}
+    if BEARER:
+        h["Authorization"] = f"Bearer {BEARER}"
+    return h
 
 
 def parse_sse(lines) -> list[dict]:
@@ -131,6 +137,8 @@ def s7():
 
 
 def s8():
+    if not DOC_PASS:  # contra Cloud Run la clave del docente la prueba el humano en el navegador
+        return True, "omitido (sin DOCENTE_PASS)"
     with httpx.Client(base_url=CHAT, timeout=120) as c:
         bad = c.post("/api/login", json={"usuario": DOC_USER, "password": "incorrecta-" + uuid.uuid4().hex})
         r = c.post("/api/login", json={"usuario": DOC_USER, "password": DOC_PASS})

@@ -22,6 +22,24 @@ from .runctx import current_run
 METADATA_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 
 
+class MCPUnavailable(Exception):
+    """El servidor MCP no respondio (HTTP 4xx/5xx, red, timeout)."""
+
+
+def _describe(eg: BaseException) -> str:
+    """Primer error util dentro de un (Base)ExceptionGroup anidado, p. ej. 'HTTP 403 ...'."""
+    stack = [eg]
+    while stack:
+        e = stack.pop(0)
+        if isinstance(e, BaseExceptionGroup):
+            stack.extend(e.exceptions)
+        elif isinstance(e, httpx.HTTPStatusError):
+            return f"HTTP {e.response.status_code} desde {e.request.url}"
+        elif isinstance(e, (httpx.HTTPError, OSError)):
+            return f"{type(e).__name__}: {str(e)[:200]}"
+    return f"{type(eg).__name__}: {str(eg)[:200]}"
+
+
 class MCPGateway(Protocol):
     async def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]: ...
     async def read_resource(self, uri: str) -> str: ...
@@ -70,12 +88,22 @@ class HttpMCPGateway:
         await s.initialize()
         return stack, s
 
-    async def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        stack, s = await self._session()
+    async def _with_session(self, fn):
+        """Ejecuta fn(session). El cliente MCP envuelve los errores HTTP (403, timeouts) en un
+        BaseExceptionGroup, que no hereda de Exception: aqui se convierte en MCPUnavailable."""
         try:
-            res = await s.call_tool(name, args)
-        finally:
-            await stack.aclose()
+            stack, s = await self._session()
+            try:
+                return await fn(s)
+            finally:
+                await stack.aclose()
+        except BaseExceptionGroup as eg:  # noqa: B036
+            raise MCPUnavailable(_describe(eg)) from eg
+        except (httpx.HTTPError, OSError, RuntimeError) as e:
+            raise MCPUnavailable(f"{type(e).__name__}: {str(e)[:200]}") from e
+
+    async def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        res = await self._with_session(lambda s: s.call_tool(name, args))
         sc = getattr(res, "structuredContent", None)
         if isinstance(sc, dict) and sc:
             return sc.get("result", sc) if set(sc) == {"result"} and isinstance(sc["result"], dict) else sc
@@ -89,11 +117,7 @@ class HttpMCPGateway:
         return data
 
     async def read_resource(self, uri: str) -> str:
-        stack, s = await self._session()
-        try:
-            res = await s.read_resource(uri)
-        finally:
-            await stack.aclose()
+        res = await self._with_session(lambda s: s.read_resource(uri))
         return "".join(getattr(c, "text", "") for c in res.contents)
 
     async def _admin(self, method: str, path: str, **kw: Any) -> dict[str, Any]:

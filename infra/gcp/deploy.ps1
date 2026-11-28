@@ -59,8 +59,13 @@ function Set-SecretValue([string]$Name, [string]$Value) {
     Write-Host "secreto ${Name}: ok"
 }
 
-function Set-SecretFromEnv([string]$Name, [string]$Var) {
+function Set-SecretFromEnv([string]$Name, [string]$Var, [switch]$Optional) {
     $v = Get-Cfg $Var
+    if (-not $v -and $Optional) {
+        # Cloud Run exige que el secreto exista; se guarda un marcador y la funcion queda apagada.
+        if (Test-G secrets describe $Name) { Write-Host "secreto ${Name}: ya existe (sin valor nuevo en $Var)"; return }
+        $v = "unset"
+    }
     if (-not $v) { $v = Read-SecretValue "$Name ($Var)" }
     Set-SecretValue $Name $v
 }
@@ -106,7 +111,7 @@ function Step-Secrets {
     Set-SecretFromEnv "anthropic-api-key" "ANTHROPIC_API_KEY"
     Set-SecretFromEnv "qdrant-api-key" "QDRANT_API_KEY"
     Set-SecretFromEnv "database-url" "DATABASE_URL"
-    Set-SecretFromEnv "langsmith-api-key" "LANGSMITH_API_KEY"
+    Set-SecretFromEnv "langsmith-api-key" "LANGSMITH_API_KEY" -Optional
     Set-RandomSecret "mcp-token"
     Set-RandomSecret "agent-api-token"
     Set-RandomSecret "session-secret"
@@ -129,7 +134,9 @@ function Step-Build {
         "_DOCENTE_USER=$(Get-Cfg 'DOCENTE_USER' 'docente')", "_QDRANT_URL=$(Get-Cfg 'QDRANT_URL')",
         "_AWS_REGION=$(Get-Cfg 'AWS_REGION' 'us-east-1')", "_AWS_READER_ROLE_ARN=$(Get-Cfg 'AWS_READER_ROLE_ARN')",
         "_AWS_EXECUTOR_ROLE_ARN=$(Get-Cfg 'AWS_EXECUTOR_ROLE_ARN')", "_AWS_PERSONA_ROLE_PREFIX=$(Get-Cfg 'AWS_PERSONA_ROLE_PREFIX')",
-        "_ATHENA_WORKGROUP=$(Get-Cfg 'ATHENA_WORKGROUP' 'wg_governance')", "_ATHENA_RESULTS_S3=$(Get-Cfg 'ATHENA_RESULTS_S3')"
+        "_ATHENA_WORKGROUP=$(Get-Cfg 'ATHENA_WORKGROUP' 'wg_governance')", "_ATHENA_RESULTS_S3=$(Get-Cfg 'ATHENA_RESULTS_S3')",
+        "_LLM_MODE=$(Get-Cfg 'DEPLOY_LLM_MODE' 'real')",
+        "_LANGSMITH_TRACING=$(if (Get-Cfg 'LANGSMITH_API_KEY') { 'true' } else { 'false' })"
     ) -join ","
     Invoke-G builds submit . --config infra/gcp/cloudbuild.yaml --substitutions $subs
 }
@@ -191,7 +198,7 @@ function Step-Info {
     Get-G iam service-accounts describe $RuntimeSaEmail --format "value(uniqueId)"
 }
 
-foreach ($s in $Steps) {
+foreach ($s in ($Steps -join "," -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {  # -File pasa "a,b" como un solo texto
     Write-Host "== paso: $s =="
     & "Step-$((Get-Culture).TextInfo.ToTitleCase($s))"
 }

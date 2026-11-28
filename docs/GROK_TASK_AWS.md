@@ -81,6 +81,8 @@ $CTX = @(
 npx aws-cdk@2 bootstrap "aws://$ACCOUNT/us-east-1" @CTX --profile default
 ```
 
+After the GCP deploy, add `"-c", "googleAud=<uniqueId of steward-runtime>"` to `$CTX` (keep `devPrincipalArn`): the reader and executor roles then trust both the local caller and Cloud Run.
+
 `$CTX` is defined here, not in step 3, because `cdk bootstrap` run inside `infra\aws\cdk` also executes `app.py`, which fails without the `suffix` context.
 
 This creates the `CDKToolkit` stack (bootstrap bucket, roles, ECR repo). If the stack already exists, the command is a no-op update; that is fine. On error: step 6.
