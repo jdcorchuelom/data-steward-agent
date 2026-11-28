@@ -71,10 +71,23 @@ def create_app(deps: Deps | None = None) -> FastAPI:
             try:
                 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
                 from langgraph.store.postgres.aio import AsyncPostgresStore
+                from psycopg.rows import dict_row
+                from psycopg_pool import AsyncConnectionPool
 
-                saver = await stack.enter_async_context(AsyncPostgresSaver.from_conn_string(deps.settings.database_url))
+                # Pool en vez de una conexion fija: Neon cierra las conexiones inactivas (scale-to-zero) y
+                # la siguiente consulta fallaba con "SSL connection has been closed unexpectedly".
+                # check_connection valida cada conexion antes de prestarla; prepare_threshold=None por el
+                # pooler (PgBouncer) de Neon.
+                pool = AsyncConnectionPool(
+                    deps.settings.database_url, min_size=0, max_size=5, max_idle=120, open=False,
+                    check=AsyncConnectionPool.check_connection,
+                    kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row},
+                )
+                await pool.open()
+                stack.push_async_callback(pool.close)
+                saver = AsyncPostgresSaver(pool)
                 await saver.setup()
-                store = await stack.enter_async_context(AsyncPostgresStore.from_conn_string(deps.settings.database_url))
+                store = AsyncPostgresStore(pool)
                 await store.setup()
                 deps.checkpointer, deps.store = saver, store
                 service.rebuild()
