@@ -13,7 +13,7 @@ from typing import Literal
 import bcrypt
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
@@ -299,9 +299,20 @@ def create_app(
     async def cerrar_ticket(data: TicketCloseIn, p: dict = Depends(require_persona("steward"))) -> JSONResponse:
         return await forward("POST", "/v1/bandeja/steward/tickets/cerrar", p["id"], data.model_dump())
 
+    # app.js/style.css llevan ?v=<hash del contenido>: un navegador con una copia vieja en cache (sin
+    # Cache-Control) la trata como otro archivo y descarga la version nueva tras cada despliegue.
+    import hashlib
+
+    asset_v = hashlib.sha256(b"".join((STATIC / f).read_bytes() for f in ("app.js", "style.css"))).hexdigest()[:10]
+    index_html = (
+        (STATIC / "index.html").read_text(encoding="utf-8")
+        .replace('"/static/app.js"', f'"/static/app.js?v={asset_v}"')
+        .replace('"/static/style.css"', f'"/static/style.css?v={asset_v}"')
+    )
+
     @app.get("/")
-    async def root() -> FileResponse:
-        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    async def root() -> HTMLResponse:
+        return HTMLResponse(index_html, headers={"Cache-Control": "no-cache"})
 
     app.mount("/static", NoCacheStatic(directory=STATIC), name="static")
     return app

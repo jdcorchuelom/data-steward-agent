@@ -255,3 +255,8 @@ def test_lakehouse_proxy(client):
     r = client.post("/api/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"})
     assert r.json()["permitido"] is False and SEEN[-1].headers["x-steward-user"] == "andres"
     assert client.get("/api/lakehouse/mis-permisos").json() == {"permisos": []}
+
+
+def test_index_references_versioned_assets(client):
+    html = client.get("/").text
+    assert "/static/app.js?v=" in html and "/static/style.css?v=" in html
