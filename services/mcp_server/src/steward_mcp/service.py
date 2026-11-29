@@ -542,10 +542,13 @@ class StewardService:
         p = self.store.get_propuesta(id_propuesta)
         if p is None:
             raise StewardError("propuesta_no_existe", f"No existe la propuesta {id_propuesta}.")
-        if p["estado"] != "pendiente_steward":
-            raise StewardError("estado_invalido", f"La propuesta esta en estado '{p['estado']}'.")
         if aprobado_por != self.steward_id:
             raise StewardError("aprobador_invalido", f"Solo el steward ({self.steward_id}) decide tags.")
+        if p["estado"] == "aprobada_steward" and aprobar:
+            # Reintento: ya estaba aprobada pero aplicar_tags fallo (p. ej. AWS); se permite volver a aplicar.
+            return {"estado": "aprobada_steward", "reintento": True}
+        if p["estado"] != "pendiente_steward":
+            raise StewardError("estado_invalido", f"La propuesta esta en estado '{p['estado']}'.")
         fields: dict[str, Any] = {
             "estado": "aprobada_steward" if aprobar else "rechazada",
             "revisado_por": aprobado_por,

@@ -171,7 +171,10 @@ def test_reader_has_no_select_and_executor_never_grants_bronze(templates):
     readers = {k: v for k, v in perms.items() if k.startswith("Reader")}
     executors = {k: v for k, v in perms.items() if k.startswith("Executor")}
     assert len(readers) == 6 + 2
-    assert len(executors) == 5
+    assert len(executors) == 6
+    tagging = next(v for k, v in executors.items() if k.startswith("ExecutorTableTagging"))
+    assert sorted(tagging["Properties"]["Permissions"]) == ["ALTER", "DELETE", "DROP", "INSERT"]
+    assert tagging["Properties"]["Resource"]["LFTagPolicy"]["Expression"][0]["TagValues"] == ["silver", "gold"]
 
     for resource in readers.values():
         props = resource["Properties"]

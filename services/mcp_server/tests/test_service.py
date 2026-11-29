@@ -270,3 +270,15 @@ def test_service_identities_have_their_own_higher_limit(service):
         r = service.invoke("describir_tabla", {"tabla": CT}, "svc_clasificador")
         assert r.get("error", {}).get("code") != "rate_limited"
     assert service.svc_limiter.limit > service.limiter.limit
+
+
+def test_approval_can_be_retried_when_apply_failed(service):
+    p = service.invoke("proponer_tags", {"tabla": CT, "columna": "id_cliente", "pii": "directa",
+                                        "fin_sensible": "no", "confianza": 0.9, "justificacion": "ids personales"})
+    pid = p["id_propuesta"]
+    assert service.decidir_propuesta(pid, True, "gob_steward")["estado"] == "aprobada_steward"
+    # aplicar_tags fallo (p. ej. AccessDenied en AWS): el steward vuelve a aprobar y no queda bloqueada
+    assert service.decidir_propuesta(pid, True, "gob_steward")["reintento"] is True
+    assert service.invoke("aplicar_tags", {"id_propuesta": pid, "aprobado_por": "gob_steward"}) == {"estado": "aplicada"}
+    with pytest.raises(Exception):
+        service.decidir_propuesta(pid, True, "gob_steward")   # ya aplicada: no se reaplica
