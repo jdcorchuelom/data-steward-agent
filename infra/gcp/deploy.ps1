@@ -139,7 +139,8 @@ function Step-Build {
         "_AWS_EXECUTOR_ROLE_ARN=$(Get-Cfg 'AWS_EXECUTOR_ROLE_ARN')", "_AWS_PERSONA_ROLE_PREFIX=$(Get-Cfg 'AWS_PERSONA_ROLE_PREFIX')",
         "_ATHENA_WORKGROUP=$(Get-Cfg 'ATHENA_WORKGROUP' 'wg_governance')", "_ATHENA_RESULTS_S3=$(Get-Cfg 'ATHENA_RESULTS_S3')",
         "_LLM_MODE=$(Get-Cfg 'DEPLOY_LLM_MODE' 'real')",
-        "_LANGSMITH_TRACING=$(if (Get-Cfg 'LANGSMITH_API_KEY') { 'true' } else { 'false' })"
+        "_LANGSMITH_TRACING=$(if (Get-Cfg 'LANGSMITH_API_KEY') { 'true' } else { 'false' })",
+        "_LANGSMITH_WORKSPACE_ID=$(Get-Cfg 'LANGSMITH_WORKSPACE_ID')"
     ) -join ","
     Invoke-G builds submit . --config infra/gcp/cloudbuild.yaml --substitutions $subs
 }

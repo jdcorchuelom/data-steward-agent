@@ -24,6 +24,7 @@ substitutions:
   _MODEL_SMART: claude-sonnet-5-5
   _LLM_MODE: real              # fake = demo sin Claude (sin créditos de API)
   _LANGSMITH_TRACING: "true"   # false si no hay LANGSMITH_API_KEY
+  _LANGSMITH_WORKSPACE_ID: ""  # ID (UUID) del workspace; requerido por las service keys
   # Cloud Run -> AWS: el MCP pide un ID token de Google con esta audiencia y hace AssumeRoleWithWebIdentity.
   # La trust policy de AWS compara accounts.google.com:aud (= claim azp = uniqueId de steward-runtime).
   _AWS_WEB_IDENTITY_AUDIENCE: sts.amazonaws.com
@@ -111,7 +112,7 @@ steps:
           --no-allow-unauthenticated \
           --min-instances=0 --max-instances=3 \
           --memory=2Gi --cpu=2 --cpu-boost --timeout=300 --concurrency=20 --port=8080 \
-          --set-env-vars="LLM_MODE=${_LLM_MODE},MODEL_FAST=${_MODEL_FAST},MODEL_SMART=${_MODEL_SMART},LANGSMITH_TRACING=${_LANGSMITH_TRACING},LANGSMITH_PROJECT=${_LANGSMITH_PROJECT},MCP_URL=$${MCP_BASE}/mcp,MCP_AUDIENCE=$${MCP_BASE}" \
+          --set-env-vars="LLM_MODE=${_LLM_MODE},MODEL_FAST=${_MODEL_FAST},MODEL_SMART=${_MODEL_SMART},LANGSMITH_TRACING=${_LANGSMITH_TRACING},LANGSMITH_WORKSPACE_ID=${_LANGSMITH_WORKSPACE_ID},LANGSMITH_PROJECT=${_LANGSMITH_PROJECT},MCP_URL=$${MCP_BASE}/mcp,MCP_AUDIENCE=$${MCP_BASE}" \
           --set-secrets=ANTHROPIC_API_KEY=anthropic-api-key:latest,DATABASE_URL=database-url:latest,LANGSMITH_API_KEY=langsmith-api-key:latest,AGENT_API_TOKEN=agent-api-token:latest
     waitFor: [push-agents, invoker-mcp]
 

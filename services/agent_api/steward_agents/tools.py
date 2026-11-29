@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from pathlib import Path
 from typing import Any
 
 from .guardrails import TABLE_RX
 from .storage import sha256
+from .tracing import tracing_on
 
 PAISES = ["CO", "PE", "PA", "MX", "ES"]
 TABLA = {"type": "string", "description": "Nombre calificado base_de_datos.tabla, p. ej. silver_clientes.clientes"}
@@ -102,6 +102,20 @@ class ToolExecutor:
     def allowed(self, agent: str) -> set[str]:
         return set(AGENT_TOOLS.get(agent, []))
 
+    async def _call_mcp_traced(self, name: str, args: dict[str, Any]) -> dict:
+        """Llamada MCP como paso propio en LangSmith (latencia por herramienta). Privacidad: solo el nombre, la
+        tabla, los nombres de los argumentos y el resultado (ok / código de error), nunca los valores."""
+        if not tracing_on():
+            return await self.deps.mcp.call_tool(name, args)
+        import langsmith
+
+        meta = {"args": sorted(args), "tabla": args.get("tabla") or args.get("tablas")}
+        async with langsmith.trace(f"tool:{name}", run_type="tool", inputs=meta) as rt:
+            res = await self.deps.mcp.call_tool(name, args)
+            err_code = res.get("error", {}).get("code") if isinstance(res, dict) and isinstance(res.get("error"), dict) else None
+            rt.end(outputs={"resultado": err_code or "ok"})
+            return res
+
     async def execute(self, agent: str, name: str, args: dict[str, Any], run) -> dict:
         d = self.deps
         if name in PRIVILEGED_TOOLS or name not in self.allowed(agent):
@@ -121,7 +135,6 @@ class ToolExecutor:
             return err("argumentos_invalidos", bad)
         if name in USER_INJECTED:
             args[USER_INJECTED[name]] = run.usuario        # la identidad viene de la sesión, no del modelo
-        time.perf_counter()
         await run.send({"type": "tool_start", "tool": name, "args": args})
         if name == "load_skill":
             res = await self._load_skill(args["nombre"], run)
@@ -130,7 +143,7 @@ class ToolExecutor:
             res = {"ticket": tid, "estado": "abierto"}
         else:
             try:
-                res = await d.mcp.call_tool(name, args)
+                res = await self._call_mcp_traced(name, args)
             except Exception as e:  # noqa: BLE001
                 res = err("mcp_no_disponible", f"No pude consultar el catálogo ({type(e).__name__}).")
         await d.storage.audit("tool_call", run.usuario, run.trace_id, sha256(json.dumps(args, sort_keys=True, default=str)),
