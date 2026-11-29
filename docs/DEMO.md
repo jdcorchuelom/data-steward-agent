@@ -53,6 +53,25 @@ Con **Andrés** en el chat:
 - Con **Carlos** (Colombia): *«Necesito los clientes de España con su documento y correo»* → **rechazada por R09** (solo puede
   pedir datos de los países donde opera). La regla la aplica el código, no el modelo.
 
+## Ver la traza en LangSmith
+
+Cada respuesta del chat muestra al pie su **id de traza**. En LangSmith (proyecto `data-steward`) esa traza es un árbol:
+
+```
+steward_chat                       ~5–20 s · ~10 000 tokens · ~US$ 0,01
+└─ LangGraph
+   ├─ guardrail_entrada  → ChatAnthropic (Haiku)
+   ├─ supervisor         → ChatAnthropic (Sonnet): elige el especialista
+   ├─ catalogo / acceso / clasificador
+   │   ├─ ChatAnthropic …  (prompt con PII ya enmascarada, tokens, latencia)
+   │   └─ tool:buscar_datasets, tool:describir_tabla, tool:crear_solicitud … (latencia, resultado)
+   ├─ revisor            → ChatAnthropic
+   ├─ guardrail_salida
+   └─ respuesta
+```
+
+Para mostrársela al docente sin darle acceso a la cuenta: en la traza, **Share → Public link**.
+
 ## Más casos para explorar
 
 | Persona | Prueba | Qué pasa |

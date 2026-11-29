@@ -54,6 +54,9 @@ flowchart LR
     G2 --> OUT["respuesta SSE<br/>+ traza + costo"]
 ```
 
+Cada turno es una traza de LangSmith con id = `trace_id` (el que muestra el chat), con un paso por nodo del grafo, por
+llamada a Claude y por herramienta MCP.
+
 Hooks en cada llamada al modelo: Logging, TokenBudget (60 000 tokens por sesión), PIIMask (Presidio + reconocedores
 LATAM), SafetyGuard (prohíbe "ya tienes acceso"), PromptCache y Retry+Fallback (Sonnet → Haiku → respuesta estática con ticket).
 
