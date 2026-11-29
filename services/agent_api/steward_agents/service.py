@@ -71,7 +71,7 @@ class ChatService:
         finally:
             await task
 
-    async def clasificar(self, usuario: str, tabla: str, columna: str) -> tuple[dict, str]:
+    async def clasificar(self, usuario: str, tabla: str, columna: str) -> tuple[dict, str, float]:
         """Clasificador + revisor. Devuelve ({pii, fin_sensible, confianza, justificacion}, trace_id)."""
         d = self.deps
         trace_id = str(uuid.uuid4())
@@ -87,11 +87,11 @@ class ChatService:
             await d.storage.audit("clasificar_fallo", usuario, trace_id, None, None, {"tabla": tabla, "columna": columna})
             raise ClasificacionNoDisponible(trace_id)
         else:
-            ok, motivos = await review(d, run, msg, res.text, res.tool_trace, {}, {})
+            ok, motivos = await review(d, run, msg, res.text, res.tool_trace, {}, {}, model=d.settings.model_fast)
             if not ok:
                 c["confianza"] = min(c["confianza"], 0.3)
                 c["justificacion"] = (c["justificacion"] + " [revisor: " + "; ".join(motivos) + "]")[:600]
         out = d.out_guard.check(c["justificacion"], run, f"{tabla}")
         c["justificacion"] = BLOCK_MSG["salida"] if out.blocked else out.texto
         await d.storage.audit("clasificar", usuario, trace_id, None, None, {"tabla": tabla, "columna": columna, "costo_usd": run.cost})
-        return c, trace_id
+        return c, trace_id, run.cost

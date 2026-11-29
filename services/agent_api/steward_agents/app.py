@@ -154,13 +154,13 @@ def create_app(deps: Deps | None = None) -> FastAPI:
     async def clasificar(body: ClasificarIn, who=Depends(auth_service)):
         user, _ = who
         try:
-            res, trace_id = await service.clasificar(user, body.tabla, body.columna)
+            res, trace_id, costo = await service.clasificar(user, body.tabla, body.columna)
         except ClasificacionNoDisponible as e:
             # 503 + Retry-After: el pipeline reintenta; nunca se asume "no es PII".
             return JSONResponse({"error": {"code": "clasificacion_no_disponible",
                                            "mensaje": "No se pudo clasificar ahora; reintenta en un minuto."}},
                                 status_code=503, headers={"X-Trace-Id": e.trace_id, "Retry-After": "60"})
-        return JSONResponse(res, headers={"X-Trace-Id": trace_id})
+        return JSONResponse(res, headers={"X-Trace-Id": trace_id, "X-Costo-Usd": f"{costo:.6f}"})
 
     @app.post("/v1/feedback")
     async def feedback(body: FeedbackIn, who=Depends(auth_any)):

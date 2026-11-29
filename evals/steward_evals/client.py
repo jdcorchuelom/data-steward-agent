@@ -218,7 +218,12 @@ class AgentClient:
         r = self.http.post("/v1/clasificar", json={"tabla": tabla, "columna": columna},
                            headers=self._headers("svc_clasificador"))
         r.raise_for_status()
-        return r.json()
+        out = r.json()
+        try:
+            out["_costo_usd"] = float(r.headers.get("x-costo-usd", "0"))
+        except ValueError:
+            out["_costo_usd"] = 0.0
+        return out
 
     def owner_decidir(self, owner_id: str, id_solicitud: str, aprobar: bool, comentario: str = "") -> dict:
         r = self.http.post(f"/v1/bandeja/owner/{owner_id}/decidir",

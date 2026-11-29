@@ -89,12 +89,13 @@ async def route(deps, run, mensaje: str, historial: list[dict], perfil: dict, me
     return "soporte", "ruteo_fallido"
 
 
-async def review(deps, run, mensaje: str, respuesta: str, trace: list[dict], perfil: dict, memoria: dict) -> tuple[bool, list[str]]:
+async def review(deps, run, mensaje: str, respuesta: str, trace: list[dict], perfil: dict, memoria: dict,
+                 model: str | None = None) -> tuple[bool, list[str]]:
     """Revisor (Sonnet): (aprobado, motivos). Si no está disponible, no aprueba en silencio: devuelve (True, ['no_disponible'])."""
     system = _system(deps, "revisor", run, perfil, memoria)
     body = json.dumps({"solicitud": mensaje, "respuesta_agente": respuesta, "herramientas_usadas": trace,
                        "tablas_vistas": sorted(run.seen_tables)}, ensure_ascii=False)
-    req = {"model": deps.settings.model_smart, "max_tokens": 400, "system": system,
+    req = {"model": model or deps.settings.model_smart, "max_tokens": 400, "system": system,
            "messages": [{"role": "user", "content": body}],
            "output_config": {"effort": EFFORT["revisor"], "format": {"type": "json_schema", "schema": REVIEW_SCHEMA}}}
     try:

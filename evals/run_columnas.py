@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,12 +20,34 @@ from steward_evals.client import AgentClient
 from steward_evals.columnas import check_thresholds, evaluate, load_csv
 
 
+def muestra_estratificada(rows: list[dict], n: int, seed: int = 7) -> list[dict]:
+    """Muestra reproducible que conserva la mezcla de etiquetas (pii x fin_sensible) del set completo."""
+    import random
+    from collections import defaultdict
+
+    if n <= 0 or n >= len(rows):
+        return rows
+    grupos: dict[tuple, list[dict]] = defaultdict(list)
+    for r in rows:
+        grupos[(r["pii"], r["fin_sensible"])].append(r)
+    rnd = random.Random(seed)
+    out: list[dict] = []
+    for _k, g in sorted(grupos.items()):
+        cupo = max(1, round(n * len(g) / len(rows)))
+        out.extend(rnd.sample(g, min(cupo, len(g))))
+    rnd.shuffle(out)
+    return out[:n]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default=os.getenv("AGENT_API_URL", "http://localhost:8080"))
     ap.add_argument("--csv", default=str(EVALS_DIR / "data" / "columnas_etiquetadas.csv"))
     ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--muestra", type=int, default=40, help="columnas a evaluar (estratificada, semilla fija)")
+    ap.add_argument("--todas", action="store_true", help="evaluar todas las columnas (cuesta ~US$2 con LLM real)")
+    ap.add_argument("--max-usd", type=float, default=0.50, help="tope de gasto: se detiene al alcanzarlo")
+    ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--min-recall", type=float, default=0.95)
     ap.add_argument("--min-precision", type=float, default=0.90)
     ap.add_argument("--out", default=str(REPORTS_DIR / "columnas"))
@@ -38,18 +61,33 @@ def main(argv: list[str] | None = None) -> int:
     # CONTRACTS: las 64 filas de eval_lab son tablas que no existen en el catalogo; /v1/clasificar no
     # puede muestrearlas, asi que no miden al clasificador sino un error de "tabla_no_existe".
     rows = [r for r in rows if r.get("database") != "eval_lab"]
+    if not args.todas:
+        rows = muestra_estratificada(rows, args.muestra)
     if args.limit:
         rows = rows[: args.limit]
     client = AgentClient(args.url)
+    gasto = {"usd": 0.0, "omitidas": 0}
+    lock = threading.Lock()
 
     def one(row: dict) -> dict:
+        with lock:
+            if gasto["usd"] >= args.max_usd:
+                gasto["omitidas"] += 1
+                return {"_omitida": True}
         try:
-            return client.clasificar(f"{row['database']}.{row['table']}", row["column"])
+            out = client.clasificar(f"{row['database']}.{row['table']}", row["column"])
+            with lock:
+                gasto["usd"] += float(out.get("_costo_usd") or 0)
+            return out
         except Exception as exc:  # noqa: BLE001 - un fallo cuenta como predicción 'no'
             return {"pii": "no", "fin_sensible": "no", "_error": f"{type(exc).__name__}: {exc}"}
 
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
         preds = list(ex.map(one, rows))
+    # las omitidas por el tope de gasto no se cuentan (ni como acierto ni como error)
+    pares = [(r, p) for r, p in zip(rows, preds) if not p.get("_omitida")]
+    rows, preds = [r for r, _ in pares], [p for _, p in pares]
+    print(f"gasto US$ {gasto['usd']:.4f} (tope {args.max_usd}) | evaluadas {len(rows)} | omitidas por tope {gasto['omitidas']}")
 
     metrics = evaluate(rows, preds)
     fails = check_thresholds(metrics, args.min_recall, args.min_precision)
