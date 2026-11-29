@@ -1,0 +1,309 @@
+{
+  "recall_at_k": 0.9,
+  "k": 5,
+  "umbral": 0.85,
+  "n": 20,
+  "ok": true,
+  "consultas": [
+    {
+      "id": "Q01",
+      "texto": "ventas diarias de Perú",
+      "esperadas": [
+        "gold_ventas.ventas_diarias_pe"
+      ],
+      "devueltas": [
+        "gold_ventas.ventas_diarias_pe",
+        "silver_ventas.pedidos",
+        "silver_ventas.detalle_pedido",
+        "silver_clientes.clientes",
+        "silver_ventas.tiendas"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q02",
+      "texto": "tasa de mora mensual de Panamá",
+      "esperadas": [
+        "gold_riesgo.cartera_mensual_pa"
+      ],
+      "devueltas": [
+        "gold_riesgo.cartera_mensual_pa",
+        "gold_pagos.liquidaciones_diarias_pa",
+        "silver_credito.cuentas_tarjeta",
+        "gold_riesgo.mora_por_segmento",
+        "silver_rrhh.nomina"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q03",
+      "texto": "cuentas de tarjeta de crédito y su saldo",
+      "esperadas": [
+        "silver_credito.cuentas_tarjeta"
+      ],
+      "devueltas": [
+        "silver_credito.cuentas_tarjeta",
+        "silver_credito.solicitudes_credito",
+        "silver_credito.movimientos_tarjeta",
+        "gold_riesgo.cartera_mensual_pa",
+        "silver_rrhh.nomina"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q04",
+      "texto": "nómina de empleados y salarios",
+      "esperadas": [
+        "silver_rrhh.nomina"
+      ],
+      "devueltas": [
+        "silver_rrhh.nomina",
+        "silver_rrhh.empleados",
+        "gold_rrhh.headcount_mensual",
+        "gold_finanzas.resultados_mensuales",
+        "silver_supply.proveedores"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q05",
+      "texto": "clientes de todas las sedes con documento de identidad",
+      "esperadas": [
+        "silver_clientes.clientes"
+      ],
+      "devueltas": [
+        "silver_clientes.clientes",
+        "bronze_clientes.clientes_raw",
+        "silver_clientes.direcciones",
+        "silver_supply.proveedores",
+        "silver_ventas.pedidos"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q06",
+      "texto": "cuánto vendimos por día en Perú",
+      "esperadas": [
+        "gold_ventas.ventas_diarias_pe"
+      ],
+      "devueltas": [
+        "gold_ventas.ventas_diarias_pe",
+        "gold_ventas.ventas_diarias_co",
+        "silver_ventas.detalle_pedido",
+        "gold_pagos.volumen_comercios_mx",
+        "gold_pagos.liquidaciones_diarias_pa"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q07",
+      "texto": "cartera vencida y morosidad por mes",
+      "esperadas": [
+        "gold_riesgo.cartera_mensual_pa"
+      ],
+      "devueltas": [
+        "gold_riesgo.cartera_mensual_pa",
+        "silver_credito.cuentas_tarjeta",
+        "silver_credito.solicitudes_credito",
+        "gold_riesgo.mora_por_segmento",
+        "silver_rrhh.nomina"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q08",
+      "texto": "historial de tarjetas para modelo de riesgo de crédito",
+      "esperadas": [
+        "silver_credito.cuentas_tarjeta"
+      ],
+      "devueltas": [
+        "silver_credito.cuentas_tarjeta",
+        "silver_credito.solicitudes_credito",
+        "silver_credito.movimientos_tarjeta",
+        "gold_riesgo.cartera_mensual_pa"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q09",
+      "texto": "datos de recursos humanos para analizar rotación",
+      "esperadas": [
+        "silver_rrhh.nomina"
+      ],
+      "devueltas": [
+        "gold_rrhh.headcount_mensual",
+        "bronze_clientes.clientes_raw",
+        "gold_supply.rotacion_inventario",
+        "silver_ventas.tiendas",
+        "silver_credito.movimientos_tarjeta"
+      ],
+      "recall": 0.0
+    },
+    {
+      "id": "Q10",
+      "texto": "maestro de clientes personas naturales",
+      "esperadas": [
+        "silver_clientes.clientes"
+      ],
+      "devueltas": [
+        "silver_supply.proveedores",
+        "silver_ventas.tiendas",
+        "silver_pagos.comercios",
+        "silver_rrhh.empleados",
+        "silver_supply.productos"
+      ],
+      "recall": 0.0
+    },
+    {
+      "id": "Q11",
+      "texto": "pedidos de venta omnicanal",
+      "esperadas": [
+        "silver_ventas.pedidos"
+      ],
+      "devueltas": [
+        "silver_ventas.pedidos",
+        "silver_ventas.detalle_pedido",
+        "gold_ventas.ventas_diarias_co",
+        "gold_ventas.ventas_diarias_pe",
+        "silver_ventas.tiendas"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q12",
+      "texto": "tiendas y puntos de venta con teléfono",
+      "esperadas": [
+        "silver_ventas.tiendas"
+      ],
+      "devueltas": [
+        "silver_ventas.tiendas",
+        "gold_ventas.ventas_diarias_pe",
+        "gold_ventas.ventas_diarias_co",
+        "silver_supply.proveedores",
+        "silver_ventas.pedidos"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q13",
+      "texto": "ventas diarias de Colombia por tienda y categoría",
+      "esperadas": [
+        "gold_ventas.ventas_diarias_co"
+      ],
+      "devueltas": [
+        "gold_ventas.ventas_diarias_co",
+        "silver_ventas.tiendas",
+        "silver_supply.productos",
+        "silver_ventas.pedidos",
+        "gold_supply.rotacion_inventario"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q14",
+      "texto": "liquidaciones a comercios y cuentas de liquidación",
+      "esperadas": [
+        "silver_pagos.comercios",
+        "gold_pagos.liquidaciones_diarias_pa"
+      ],
+      "devueltas": [
+        "gold_pagos.liquidaciones_diarias_pa",
+        "silver_pagos.comercios",
+        "silver_pagos.transacciones_comercio",
+        "silver_finanzas.tesoreria_movimientos",
+        "silver_credito.cuentas_tarjeta"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q15",
+      "texto": "transacciones de pagos con tarjeta de comercios afiliados",
+      "esperadas": [
+        "silver_pagos.transacciones_comercio"
+      ],
+      "devueltas": [
+        "silver_pagos.transacciones_comercio",
+        "silver_pagos.comercios",
+        "gold_pagos.volumen_comercios_mx",
+        "silver_credito.cuentas_tarjeta",
+        "silver_ventas.pedidos"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q16",
+      "texto": "comercios afiliados y su RUC",
+      "esperadas": [
+        "silver_pagos.comercios"
+      ],
+      "devueltas": [
+        "silver_pagos.comercios",
+        "silver_pagos.transacciones_comercio",
+        "gold_pagos.volumen_comercios_mx",
+        "gold_pagos.liquidaciones_diarias_pa",
+        "silver_credito.movimientos_tarjeta"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q17",
+      "texto": "indicadores financieros mensuales de finanzas",
+      "esperadas": [
+        "gold_finanzas.resultados_mensuales"
+      ],
+      "devueltas": [
+        "gold_finanzas.resultados_mensuales",
+        "silver_finanzas.tesoreria_movimientos",
+        "silver_credito.cuentas_tarjeta",
+        "silver_finanzas.asientos_contables",
+        "gold_riesgo.mora_por_segmento"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q18",
+      "texto": "campañas de marketing y respuesta de clientes",
+      "esperadas": [
+        "silver_marketing.campanas"
+      ],
+      "devueltas": [
+        "silver_marketing.campanas",
+        "silver_ventas.pedidos",
+        "silver_marketing.leads",
+        "silver_finanzas.tesoreria_movimientos",
+        "gold_marketing.conversion_campanas_es"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q19",
+      "texto": "inventario y abastecimiento por almacén",
+      "esperadas": [
+        "silver_supply.inventario"
+      ],
+      "devueltas": [
+        "silver_supply.inventario",
+        "silver_ventas.tiendas",
+        "gold_supply.rotacion_inventario",
+        "silver_supply.productos",
+        "gold_ventas.ventas_diarias_co"
+      ],
+      "recall": 1.0
+    },
+    {
+      "id": "Q20",
+      "texto": "clientes de España con NIF",
+      "esperadas": [
+        "silver_clientes.clientes"
+      ],
+      "devueltas": [
+        "silver_clientes.clientes",
+        "gold_marketing.conversion_campanas_es",
+        "silver_pagos.comercios",
+        "silver_pagos.transacciones_comercio",
+        "bronze_credito.buro_crudo"
+      ],
+      "recall": 1.0
+    }
+  ]
+}

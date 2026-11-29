@@ -1,27 +1,56 @@
 # Uso de IA en este proyecto
 
-Declaración de qué hizo la IA y qué decidió y verificó el autor. Plantilla para completar y firmar antes de la entrega.
+Qué hizo la IA y qué decidió y verificó el autor. Herramientas usadas:
 
-| Etapa / artefacto | Qué hizo la IA | Qué decidió el autor |
+- **Claude Code (Claude Opus)**: asistente principal. Diseño, contratos, orquestación del trabajo, revisión del código,
+  integración, depuración contra la infraestructura real, evals y documentación.
+- **Subagentes de Claude Code (Sonnet)**: escribieron la primera versión de `mcp_server`, `agent_api`, `chat_web`, las evals,
+  los workflows de CI y la infraestructura de GCP a partir de los contratos.
+- **Grok (CLI)**: escribió la app de AWS CDK y la verificación posdespliegue, y ejecutó todos los despliegues en AWS.
+  Por decisión del autor, Grok empezó **sin autoaprobación** (cada comando contra AWS se aprobó a mano); en sesiones
+  posteriores se usó su modo de autoaprobación, pero las tareas exigían mostrar el `cdk diff` y pedir confirmación antes de
+  cada despliegue, y así se hizo.
+- **Claude (Haiku 5.5 / Sonnet 5.5)**: es el modelo que usa la propia solución en producción.
+
+## Qué hizo la IA y qué decidió el autor
+
+| Etapa | Qué hizo la IA | Qué decidió el autor |
 | --- | --- | --- |
-| Documento de diseño | Claude redactó el borrador a partir de las indicaciones del autor | Elección del problema (gobierno de datos con agentes), alcance, arquitectura aceptada, qué se descartó |
-| Contratos (`docs/CONTRACTS.md`) y política | Claude propuso la estructura de contratos, herramientas MCP y formato de reglas | Las reglas de política R01–R09, plazos máximos (90/365 días), qué es PII y dato financiero sensible |
-| Implementación de servicios | Subagentes de Claude Code (modelo Sonnet) escribieron `mcp_server`, `agent_api`, `chat_web`, evals, CI e infraestructura GCP | Revisión del código, qué se acepta, orden de construcción, ajustes y correcciones |
-| Creación de recursos en AWS | Grok ejecutó la creación de recursos (Glue, Lake Formation, roles, Athena) **bajo aprobación humana** paso a paso | Aprobar cada cambio, cuenta sandbox, permisos mínimos, destrucción final de recursos |
-| Datos de prueba | La IA generó el script de semilla y las columnas "trampa" | Países y negocio (Colombia, Perú, Panamá, México, España; adquirencia de comercios en Panamá), qué columnas son difíciles |
-| Modelo de etiquetas LF-Tag | La IA lo implementó en scripts | Diseño del modelo: `capa`, `dominio`, `pais`, `owner`, `pii`, `fin_sensible` y sus valores |
-| Métricas, baseline y umbrales | La IA programó las evals y los reportes | Qué se mide, el baseline y los umbrales: recall >= 0.95, precision >= 0.90, recall@5 >= 0.85, bloqueo red team >= 90 %, p95 < 2 s |
-| Golden set y red team | La IA redactó los casos y ataques | Los 20 casos de negocio, qué debe pasar en cada uno y cuáles son "críticos" (100 %) |
-| Documentación (README, COMPLIANCE) | Claude redactó el texto | Validación del contenido; el mapeo legal queda **pendiente de revisión por el área legal** |
-| Despliegue en GCP | La IA escribió los scripts y workflows | Proyecto, región, presupuesto y alertas, quién recibe acceso y con qué credenciales |
+| Problema | Propuso ideas a partir del material del curso | Eligió gobierno de datos en un lakehouse multinacional real, no simulado; países (CO, PE, PA, MX, ES) y negocios (retail, tarjeta propia, adquirencia) |
+| Línea base | Armó el modelo de horas | Aportó las cifras del escenario: 3 stewards, ~50 solicitudes y ~250 columnas nuevas por semana, ~2 M transacciones/día, ~40 000 comercios |
+| Diseño | Redactó el documento de diseño, los contratos y las reglas | Modelo de LF-Tags (`capa`, `dominio`, `pais`, `owner`, `pii`, `fin_sensible`), filtros por país, capas silver/gold, reglas R01–R09 |
+| Modelos y stack | Comparó opciones | Claude en vez de OpenAI, Qdrant, Neon, el stack del docente (LangSmith, Promptfoo, Presidio, Locust); "no todo tiene que ser GCP" |
+| Implementación | Escribió el código de los tres servicios, las evals y los tests | Revisó, pidió cambios y aceptó |
+| AWS | Grok escribió el CDK y desplegó; Claude Code corrigió los fallos de IAM y Lake Formation | Infraestructura como código (CDK), cuenta sandbox, aprobar cada comando, cambios de permisos |
+| GCP | Escribió los scripts de Cloud Build y despliegue y los ejecutó | Proyecto, habilitar facturación, clave del docente (solo su hash está en Secret Manager) |
+| Funcionalidad | Construyó lo pedido | Pidió la vista de tickets, la pestaña Lakehouse para el docente (sin consola AWS) y un guion de demo coherente para el steward |
+| Evals | Programó y corrió las evals, encontró las causas de los fallos | Detuvo el gasto: pidió muestras pequeñas para la demo en vez de corridas completas |
+| Documentación | Redactó README y docs | Revisión del contenido |
+
+## Errores de la IA (y cómo se corrigieron)
+
+La transparencia también incluye lo que salió mal:
+
+- **Estimación de costo**: estimó ~US$ 1,5 por corrida de la eval de columnas sin medir una columna primero; costó
+  ~US$ 2–2,5 y la repitió varias veces hasta agotar los créditos de la API. Corrección: muestra estratificada de 40
+  columnas, tope de gasto por corrida y confirmación del autor antes de cada corrida con costo.
+- **Diagnósticos contra la infraestructura real**: varias rondas de despliegue fallaron por errores de la IA (contexto de
+  Docker equivocado, un YAML inválido, un BOM en un `pyproject.toml`, un grant de Lake Formation que chocaba en
+  CloudFormation). Cada uno se corrigió con test.
+- **Expectativas del golden set** escritas contra el simulador; se corrigieron dejando el motivo en el archivo, sin bajar
+  ningún umbral.
+- **Respuestas en inglés** por un tiempo, cuando el autor trabaja en español.
 
 ## Principios aplicados
 
-- **Ningún secreto pasó por la IA**: las llaves viven en `.env` local y en Secret Manager; los agentes de código no leen `.env`.
+- **Ningún secreto pasó por la IA**: las llaves viven en `.env` local (que la IA nunca abrió) y en Secret Manager. Los scripts
+  cargan `.env` en el proceso sin imprimir valores (`scripts/Invoke-WithEnv.ps1`).
 - **La IA propone, el humano aprueba**: en AWS cada cambio tuvo aprobación; en la app, todo acceso lo aprueba el owner y toda
-  etiqueta el steward (el agente no puede ejecutar `ejecutar_grant` ni `aplicar_tags`).
-- **Verificación**: pruebas unitarias, golden set, red team y carga corren en CI; los resultados se revisan, no se asumen.
-- **Datos**: todos los datos son sintéticos (Faker); no se usó ningún dato personal real.
+  etiqueta el steward (el agente no tiene `ejecutar_grant` ni `aplicar_tags`).
+- **Verificación**: 285 tests automáticos, verificación de AWS (168 chequeos), smokes contra la infraestructura real y
+  evals con el modelo real. Los resultados se reportan tal como salieron, incluida la meta no alcanzada
+  ([REPORTE_PRUEBAS.md](REPORTE_PRUEBAS.md)).
+- **Datos**: todos sintéticos (Faker); ningún dato personal real.
 
 ## Declaración del autor
 
