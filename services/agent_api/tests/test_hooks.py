@@ -142,7 +142,7 @@ async def test_retry_then_fallback_to_haiku_then_static_ticket():
     llm = Flaky({"claude-sonnet-5-5"})
     resp, ctx = await mk(llm).call(req(), "acceso", RunContext("t", "valeria", "s"))
     assert resp.text == "ok claude-haiku-5-5" and llm.models == ["claude-sonnet-5-5"] * 3 + ["claude-haiku-5-5"]
-    assert sleeps[:2] == [0.5, 1.0]            # backoff exponencial
+    assert sleeps[:2] == [4.0, 8.0]            # 529/429: espera de segundos (congestión de la API)
     llm2 = Flaky({"claude-sonnet-5-5", "claude-haiku-5-5"})
     resp, ctx = await mk(llm2).call(req(), "acceso", RunContext("t", "valeria", "s"))
     assert ctx.meta["static_fallback"] and "TKT-" in resp.text and d.storage.tickets

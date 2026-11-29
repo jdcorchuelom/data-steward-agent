@@ -45,7 +45,7 @@ class Settings:
     semantic_threshold: float = field(default_factory=lambda: float(_b("SEMANTIC_THRESHOLD", "0.6")))
     canary: str = field(default_factory=lambda: _b("CANARY_TOKEN") or "CNRY-" + secrets.token_hex(8))
     hash_salt: str = field(default_factory=lambda: _b("HASH_SALT", "steward"))
-    retry_attempts: int = field(default_factory=lambda: int(_b("RETRY_ATTEMPTS", "2")))
+    retry_attempts: int = field(default_factory=lambda: int(_b("RETRY_ATTEMPTS", "3")))
     retry_base_delay: float = field(default_factory=lambda: float(_b("RETRY_BASE_DELAY", "0.5")))
 
     @property

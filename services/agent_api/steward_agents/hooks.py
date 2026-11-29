@@ -270,12 +270,16 @@ class RetryFallbackHook(Hook):
                     raise
                 except LLMError as e:
                     last = e
+                    log.warning("LLM %s fallo (status=%s, intento %d)", model, e.status_code, i + 1)
                     if e.status_code in (400, 401, 403, 404, 422):
                         break                      # no es transitorio: pasar al siguiente modelo/estático
                 except Exception as e:  # noqa: BLE001
                     last = e
+                    log.warning("LLM %s fallo (%s, intento %d)", model, type(e).__name__, i + 1)
                 if i < self.attempts - 1:
-                    await self.sleep(self.base * (2 ** i))
+                    # 429 (limite de la API) y 529 (sobrecarga) necesitan esperar segundos, no medio segundo.
+                    congestion = isinstance(last, LLMError) and last.status_code in (429, 529)
+                    await self.sleep(max(self.base * (2 ** i), 4.0 * (i + 1)) if congestion else self.base * (2 ** i))
         if ctx.fail_close:
             raise LLMError(f"modelo no disponible: {type(last).__name__}")
         tid = ""

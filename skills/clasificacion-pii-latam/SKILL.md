@@ -35,10 +35,11 @@ Recuerda: tú **propones**; el steward aprueba y otro rol aplica las etiquetas.
 
 - Texto libre (`observaciones`, `comentarios`, `notas`): si la muestra contiene correos, teléfonos o documentos, es `pii=directa`, aunque la mayoría de filas estén limpias.
 - Montos **agregados** en gold (ventas por tienda y día, totales por país) son `fin_sensible=no`; montos **por fila** de cliente, cuenta o transacción son `confidencial`.
-- Código postal, año de nacimiento, género, ciudad: `pii=indirecta`.
+- Código postal, año o fecha de nacimiento, género: `pii=indirecta`. Ciudad o país solos son demasiado gruesos: `pii=no`.
+- Fechas de eventos (transacción, consulta, movimiento) y códigos operativos (autorización, cuenta contable, estado): `pii=no`.
 - Identificador interno opaco (`id_cliente` surrogate, UUID): `pii=no` salvo que la descripción diga que es reversible a un documento.
 - Token de tarjeta (`pan_token`): `fin_sensible=restringido` y `pii=no`; si el token conserva los últimos 4 o 6 dígitos del PAN, igual `restringido`.
-- Cuenta de liquidación de comercios (CLABE, IBAN, cuenta bancaria): `fin_sensible=restringido`.
+- Cuenta de liquidación de comercios (CLABE, IBAN, cuenta bancaria): `fin_sensible=restringido` y `pii=no` (es de una empresa).
 - Cuando dudes entre dos niveles, elige el **más restrictivo** y baja la confianza.
 
 ## Formato de la respuesta final
