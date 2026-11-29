@@ -8,8 +8,9 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Any, Callable, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
@@ -43,7 +44,7 @@ class _In(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
-def _pais(v: Optional[str]) -> Optional[str]:
+def _pais(v: str | None) -> str | None:
     if v is None or v == "":
         return None
     v = v.upper()
@@ -54,7 +55,7 @@ def _pais(v: Optional[str]) -> Optional[str]:
 
 class BuscarIn(_In):
     texto: str = Field(min_length=2, max_length=500)
-    pais: Optional[str] = None
+    pais: str | None = None
     limite: int = Field(default=5, ge=1, le=20)
 
     @field_validator("pais")
@@ -81,10 +82,10 @@ class VerificarIn(UsuarioIn, TablaIn):
 
 class CrearSolicitudIn(UsuarioIn):
     tablas: list[str] = Field(min_length=1, max_length=10)
-    filtro_pais: Optional[str] = None
+    filtro_pais: str | None = None
     columnas_excluidas: list[str] = Field(default_factory=list, max_length=200)
     plazo_dias: int = Field(ge=1, le=365, strict=True)
-    proposito: Optional[str] = Field(default=None, max_length=1000)
+    proposito: str | None = Field(default=None, max_length=1000)
     confirmado: bool = False
 
     @field_validator("filtro_pais")
@@ -134,7 +135,7 @@ class AplicarTagsIn(_In):
     aprobado_por: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_\-]+$")
 
 
-def _iso(d: Any) -> Optional[str]:
+def _iso(d: Any) -> str | None:
     return d.isoformat() if isinstance(d, datetime) else d
 
 

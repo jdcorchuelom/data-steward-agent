@@ -15,8 +15,9 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import datetime, timezone
-from typing import Any, Callable
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
 
 import boto3
 from botocore import UNSIGNED
@@ -41,7 +42,7 @@ _DENIED_MARKERS = (
     "contains no accessible columns",  # DESCRIBE sin SELECT: Athena devuelve COLUMN_NOT_FOUND
 )
 SAMPLER_ROLE = "steward-sampler"
-_PAIS_RX = re.compile(r"pais_iso\s*=\s*'([A-Z]{2})'", re.I)
+_PAIS_RX = re.compile(r"pais_iso\s*=\s*'([A-Z]{2})'", re.IGNORECASE)
 
 
 class AthenaFailure(Exception):
@@ -118,7 +119,7 @@ class AwsLakehouse(Lakehouse):
 
     def _assume(self, role_arn: str, session_name: str, via_reader: bool = False) -> dict[str, str]:
         cached = self._creds.get(role_arn)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if cached and (cached[1] - now).total_seconds() > 300:
             return cached[0]
         try:
@@ -373,7 +374,7 @@ class AwsLakehouse(Lakehouse):
         muestra = []
         for r in rows:
             row = {}
-            for c, v in zip(cols, r):
+            for c, v in zip(cols, r, strict=False):
                 cm = meta.column(c) or {}
                 if cm.get("pii", "no") != "no" or cm.get("fin_sensible", "no") != "no":
                     row[c] = "***"

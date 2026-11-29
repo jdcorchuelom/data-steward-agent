@@ -8,7 +8,7 @@ _NAME_RX = re.compile(r"^[A-Za-z0-9_\-]+$")
 
 
 def _frontmatter(text: str) -> dict[str, str]:
-    m = re.match(r"^---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.S)
+    m = re.match(r"^---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.DOTALL)
     out: dict[str, str] = {}
     if not m:
         return out

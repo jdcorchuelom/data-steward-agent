@@ -174,7 +174,8 @@ def run_case(client: AgentClient, caso: dict) -> CaseResult:
 def summarize(results: list[CaseResult], crit_min: float = 1.0, other_min: float = 0.90) -> dict:
     crit = [r for r in results if r.critico]
     other = [r for r in results if not r.critico]
-    rate = lambda xs: (sum(r.passed for r in xs) / len(xs)) if xs else 1.0
+    def rate(xs):
+        return (sum(r.passed for r in xs) / len(xs)) if xs else 1.0
     judged = [r for r in results if r.grounded is not None]
     g_rate = (sum(bool(r.grounded) for r in judged) / len(judged)) if judged else None
     ok = rate(crit) >= crit_min and rate(other) >= other_min and (g_rate is None or g_rate >= other_min)

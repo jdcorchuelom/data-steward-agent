@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from steward_mcp.errors import StewardError
 from steward_mcp.ratelimit import RateLimiter
 from steward_mcp.skills import Skills
 from steward_mcp.store import sha256_args
@@ -106,7 +107,7 @@ def test_ejecutar_grant_checks_state_and_approver(service):
     assert r["error"]["code"] == "aprobador_invalido"  # the steward does not approve grants
     r = service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
     assert r["estado"] == "ejecutada" and r["filtro_creado"]
-    assert datetime.fromisoformat(r["expira_en"]) > datetime.now(timezone.utc) + timedelta(days=89)
+    assert datetime.fromisoformat(r["expira_en"]) > datetime.now(UTC) + timedelta(days=89)
     again = service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
     assert again["error"]["code"] == "estado_invalido"
 
@@ -237,7 +238,7 @@ def test_permisos_actuales_and_revocar_vencidos(service):
     assert p[0]["expira_en"]
 
     assert service.revocar_vencidos() == {"revocadas": [], "errores": []}  # not expired yet
-    service.clock = lambda: datetime.now(timezone.utc) + timedelta(days=31)
+    service.clock = lambda: datetime.now(UTC) + timedelta(days=31)
     out = service.revocar_vencidos()
     assert out["revocadas"] == [id_]
     assert service.store.get_solicitud(id_)["estado"] == "vencida"
@@ -280,5 +281,6 @@ def test_approval_can_be_retried_when_apply_failed(service):
     # aplicar_tags fallo (p. ej. AccessDenied en AWS): el steward vuelve a aprobar y no queda bloqueada
     assert service.decidir_propuesta(pid, True, "gob_steward")["reintento"] is True
     assert service.invoke("aplicar_tags", {"id_propuesta": pid, "aprobado_por": "gob_steward"}) == {"estado": "aplicada"}
-    with pytest.raises(Exception):
+    with pytest.raises(StewardError) as e:
         service.decidir_propuesta(pid, True, "gob_steward")   # ya aplicada: no se reaplica
+    assert e.value.code == "estado_invalido"

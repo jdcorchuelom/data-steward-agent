@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .prompts import ROUTE_SCHEMA, REVIEW_SCHEMA, stable_prompt, volatile_context
+from .prompts import REVIEW_SCHEMA, ROUTE_SCHEMA, stable_prompt, volatile_context
 from .tools import tool_schemas
 from .tracing import tag_current, traced
 
@@ -109,7 +109,7 @@ async def review(deps, run, mensaje: str, respuesta: str, trace: list[dict], per
 
 
 def parse_classification(text: str) -> dict | None:
-    m = re.search(r"\{.*\}", text, re.S)
+    m = re.search(r"\{.*\}", text, re.DOTALL)
     if not m:
         return None
     try:

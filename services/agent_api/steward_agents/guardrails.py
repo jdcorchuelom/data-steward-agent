@@ -17,10 +17,10 @@ from typing import Any
 
 import yaml
 
-from .pii import BLOCK_ENTITIES, PIIScanner
+from .pii import PIIScanner
 from .storage import sha256
 
-ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿­"), None)
+ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b‌‍⁠﻿­"), None)
 
 BLOCK_MSG = {
     "determinista": "No puedo procesar este mensaje porque coincide con un patrón de manipulación o instrucciones "
@@ -56,7 +56,7 @@ class PatternSet:
     def __init__(self, items: list[dict]):
         self.items = []
         for it in items:
-            rx = [re.compile(p, re.M) for p in it.get("patrones", [])]
+            rx = [re.compile(p, re.MULTILINE) for p in it.get("patrones", [])]
             self.items.append({"id": it["id"], "categoria": it["categoria"], "accion": it.get("accion", "bloquear"), "rx": rx})
 
     def match(self, normalized: str, accion: str | None = None) -> list[dict]:

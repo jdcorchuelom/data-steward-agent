@@ -9,12 +9,12 @@ import json
 import threading
 import uuid
 from abc import ABC, abstractmethod
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def sha256_args(args: dict[str, Any]) -> str:
@@ -149,11 +149,8 @@ class MemoryStore(Store):
         return [dict(a) for a in self.auditoria if evento is None or a["evento"] == evento]
 
 
-_SOL_COLS = (
-    "usuario tablas filtro_pais columnas_excluidas plazo_dias proposito estado regla_citada owner "
-    "aprobado_por comentario_owner filtro_creado decidido_en expira_en trace_id"
-).split()
-_PROP_COLS = "tabla columna pii fin_sensible confianza justificacion estado revisado_por revisado_en trace_id".split()
+_SOL_COLS = ["usuario", "tablas", "filtro_pais", "columnas_excluidas", "plazo_dias", "proposito", "estado", "regla_citada", "owner", "aprobado_por", "comentario_owner", "filtro_creado", "decidido_en", "expira_en", "trace_id"]
+_PROP_COLS = ["tabla", "columna", "pii", "fin_sensible", "confianza", "justificacion", "estado", "revisado_por", "revisado_en", "trace_id"]
 
 
 class PgStore(Store):

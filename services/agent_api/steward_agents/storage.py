@@ -15,7 +15,6 @@ import json
 import logging
 import time
 import uuid
-from typing import Any
 
 log = logging.getLogger("steward.storage")
 

@@ -2,7 +2,7 @@
 against the real service models, so these tests check the API shapes we send."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import boto3
 import pytest
@@ -120,7 +120,7 @@ def test_otorgar_creates_filter_and_grants(env):
     )
     out = lh.otorgar(
         id_solicitud="abcd1234-0000", usuario="andres", tabla=TABLA, filtro_pais="PA",
-        columnas_excluidas=["pan_token"], expira_en=datetime.now(timezone.utc) + timedelta(days=30),
+        columnas_excluidas=["pan_token"], expira_en=datetime.now(UTC) + timedelta(days=30),
     )
     assert out == fname
     lf.assert_no_pending_responses()
@@ -135,7 +135,7 @@ def test_otorgar_all_rows_no_exclusions_uses_wildcards_and_is_idempotent(env):
     lf.add_response("grant_permissions", {})
     out = lh.otorgar(
         id_solicitud="abcd1234-0000", usuario="andres", tabla="gold_riesgo.cartera_mensual_pa",
-        filtro_pais=None, columnas_excluidas=[], expira_en=datetime.now(timezone.utc),
+        filtro_pais=None, columnas_excluidas=[], expira_en=datetime.now(UTC),
     )
     assert out == fname
     lf.assert_no_pending_responses()
@@ -147,7 +147,7 @@ def test_otorgar_error_maps_to_steward_error(env):
     lf.add_client_error("create_data_cells_filter", "AccessDeniedException")
     with pytest.raises(StewardError) as e:
         lh.otorgar(id_solicitud="abcd1234", usuario="andres", tabla=TABLA, filtro_pais="PA",
-                   columnas_excluidas=[], expira_en=datetime.now(timezone.utc))
+                   columnas_excluidas=[], expira_en=datetime.now(UTC))
     assert e.value.code == "backend_error"
 
 
@@ -257,7 +257,7 @@ def test_aplicar_tags_failure_is_reported(env):
 
 def _sts_creds():
     return {"Credentials": {"AccessKeyId": "AKIAEXAMPLE1234567", "SecretAccessKey": "SK", "SessionToken": "TOKEN-EXAMPLE-0123456789",
-                            "Expiration": datetime.now(timezone.utc) + timedelta(hours=1)}}
+                            "Expiration": datetime.now(UTC) + timedelta(hours=1)}}
 
 
 def test_assume_role_path(catalog):

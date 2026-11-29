@@ -51,7 +51,7 @@ class HttpMCPGateway:
     def __init__(self, url: str, token: str, timeout: float = 30.0, audience: str = ""):
         self.url, self.token, self.timeout, self.audience = url, token, timeout, audience
         base = url.rstrip("/")
-        self.base = base[:-4] if base.endswith("/mcp") else base
+        self.base = base.removesuffix("/mcp")
         self._idt: str | None = None
         self._idt_exp = 0.0
 

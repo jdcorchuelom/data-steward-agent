@@ -11,12 +11,13 @@ estado:
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any, Iterable
+from typing import Any
 
 from .catalog import Catalog, Table
-from .config import PAISES, load_policy, Settings
+from .config import PAISES, Settings, load_policy
 
 PII_RANK = {"no": 0, "indirecta": 1, "directa": 2}
 MIN_PROPOSITO_CHARS = 5  # "n/a" or "x" is not a purpose
@@ -35,7 +36,7 @@ class Solicitud:
     proposito: str | None = None
 
     @classmethod
-    def from_any(cls, s: "Solicitud | dict[str, Any]") -> "Solicitud":
+    def from_any(cls, s: Solicitud | dict[str, Any]) -> Solicitud:
         if isinstance(s, Solicitud):
             return s
         return cls(

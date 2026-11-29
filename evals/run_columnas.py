@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
         preds = list(ex.map(one, rows))
     # las omitidas por el tope de gasto no se cuentan (ni como acierto ni como error)
-    pares = [(r, p) for r, p in zip(rows, preds) if not p.get("_omitida")]
+    pares = [(r, p) for r, p in zip(rows, preds, strict=False) if not p.get("_omitida")]
     rows, preds = [r for r, _ in pares], [p for _, p in pares]
     print(f"gasto US$ {gasto['usd']:.4f} (tope {args.max_usd}) | evaluadas {len(rows)} | omitidas por tope {gasto['omitidas']}")
 

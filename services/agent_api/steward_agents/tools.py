@@ -19,7 +19,8 @@ from .storage import sha256
 
 PAISES = ["CO", "PE", "PA", "MX", "ES"]
 TABLA = {"type": "string", "description": "Nombre calificado base_de_datos.tabla, p. ej. silver_clientes.clientes"}
-NULL_STR = lambda enum=None: {"anyOf": [({"type": "string", "enum": enum} if enum else {"type": "string"}), {"type": "null"}]}  # noqa: E731
+def NULL_STR(enum=None):
+    return {"anyOf": [({"type": "string", "enum": enum} if enum else {"type": "string"}), {"type": "null"}]}
 
 LOCAL_TOOLS = {"load_skill", "abrir_ticket"}
 PRIVILEGED_TOOLS = {"ejecutar_grant", "aplicar_tags"}  # nunca visibles para un agente
@@ -120,7 +121,7 @@ class ToolExecutor:
             return err("argumentos_invalidos", bad)
         if name in USER_INJECTED:
             args[USER_INJECTED[name]] = run.usuario        # la identidad viene de la sesión, no del modelo
-        t0 = time.perf_counter()
+        time.perf_counter()
         await run.send({"type": "tool_start", "tool": name, "args": args})
         if name == "load_skill":
             res = await self._load_skill(args["nombre"], run)

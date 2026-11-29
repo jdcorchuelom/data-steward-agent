@@ -4,7 +4,14 @@ import json
 
 import pytest
 
-from steward_mcp.masking import analizar_muestra, detectar, enmascarar, iban_ok, luhn_ok, redactar
+from steward_mcp.masking import (
+    analizar_muestra,
+    detectar,
+    enmascarar,
+    iban_ok,
+    luhn_ok,
+    redactar,
+)
 
 
 def pats(value, pais=None):

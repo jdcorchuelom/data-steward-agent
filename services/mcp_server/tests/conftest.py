@@ -7,13 +7,13 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from steward_mcp.backends.fake import FakeLakehouse  # noqa: E402
-from steward_mcp.catalog import Catalog  # noqa: E402
-from steward_mcp.config import REPO_ROOT, Settings, load_personas, load_policy  # noqa: E402
-from steward_mcp.policy import PolicyEngine  # noqa: E402
-from steward_mcp.search import BM25Buscador  # noqa: E402
-from steward_mcp.server import build_service  # noqa: E402
-from steward_mcp.store import MemoryStore  # noqa: E402
+from steward_mcp.backends.fake import FakeLakehouse
+from steward_mcp.catalog import Catalog
+from steward_mcp.config import REPO_ROOT, Settings, load_personas, load_policy
+from steward_mcp.policy import PolicyEngine
+from steward_mcp.search import BM25Buscador
+from steward_mcp.server import build_service
+from steward_mcp.store import MemoryStore
 
 FIXTURE = Path(__file__).parent / "fixtures" / "catalog.json"
 

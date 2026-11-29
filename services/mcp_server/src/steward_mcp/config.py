@@ -54,7 +54,7 @@ class Settings:
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         s = cls()
         s.backend_mode = (_env("BACKEND_MODE", "fake") or "fake").lower()
         s.mcp_token = _env("MCP_TOKEN")

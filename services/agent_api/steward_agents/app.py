@@ -7,7 +7,7 @@ import json
 import logging
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi import Path as FPath
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field

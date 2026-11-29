@@ -29,7 +29,9 @@ jobs:
     secrets: inherit
   deploy:
     needs: [ci, eval-gate]
-    if: ${{ !cancelled() && needs.ci.result == 'success' && (needs.eval-gate.result == 'success' || (needs.eval-gate.result == 'skipped' && vars.EVAL_GATE_ENABLED != 'true')) }}
+    # Solo con la variable DEPLOY_ENABLED=true y WIF configurado (infra/gcp/README.md, paso 9). Sin ella, el push a main
+    # corre CI y Eval Gate y el despliegue se hace con infra/gcp/deploy.ps1.
+    if: ${{ !cancelled() && vars.DEPLOY_ENABLED == 'true' && needs.ci.result == 'success' && (needs.eval-gate.result == 'success' || (needs.eval-gate.result == 'skipped' && vars.EVAL_GATE_ENABLED != 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

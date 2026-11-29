@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 
 from .graph import build_graph
 from .guardrails import BLOCK_MSG
@@ -53,7 +53,7 @@ class ChatService:
                         set_meta(rt, agente=run.agente or None, modelo=",".join(run.by_model) or None,
                                  guardrail_layer=run.guardrail.get("layer"), guardrail_blocked=run.guardrail.get("blocked"),
                                  solicitud_id=run.solicitud_id, costo_usd=round(run.cost, 8))
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 log.exception("error en el turno")
                 await d.storage.audit("error_turno", usuario, trace_id, None, None, {"error": type(e).__name__})
                 await emit({"type": "error", "mensaje": "Ocurrió un error interno al procesar tu mensaje. Intenta de nuevo; si persiste, abre un ticket."})

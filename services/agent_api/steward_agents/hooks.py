@@ -15,8 +15,9 @@ import json
 import logging
 import re
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from .guardrails import normalize
 from .llm import LLMClient, LLMError, LLMRequestError, LLMResponse, Usage

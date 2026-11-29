@@ -19,12 +19,11 @@ from abc import ABC, abstractmethod
 from collections import Counter
 from typing import Any
 
-from .catalog import Catalog, Table
+from .catalog import Catalog
 from .config import Settings
 
 _STOP = set(
-    "de la el los las un una y o en para por con del al que se es son a su sus mi mis lo como mas hay "
-    "quiero necesito dame datos tabla tablas acceso".split()
+    ["de", "la", "el", "los", "las", "un", "una", "y", "o", "en", "para", "por", "con", "del", "al", "que", "se", "es", "son", "a", "su", "sus", "mi", "mis", "lo", "como", "mas", "hay", "quiero", "necesito", "dame", "datos", "tabla", "tablas", "acceso"]
 )
 
 

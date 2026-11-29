@@ -1,10 +1,25 @@
 import pytest
-
 from conftest import make_deps
+
 from steward_agents.costs import cost_usd
-from steward_agents.hooks import (Hook, LoggingHook, ModelChain, PIIMaskHook, PromptCacheHook, RetryFallbackHook,
-                                  SafetyGuardHook, TokenBudgetHook, static_response)
-from steward_agents.llm import LLMError, LLMRequestError, LLMResponse, Usage, validate_request
+from steward_agents.hooks import (
+    Hook,
+    LoggingHook,
+    ModelChain,
+    PIIMaskHook,
+    PromptCacheHook,
+    RetryFallbackHook,
+    SafetyGuardHook,
+    TokenBudgetHook,
+    static_response,
+)
+from steward_agents.llm import (
+    LLMError,
+    LLMRequestError,
+    LLMResponse,
+    Usage,
+    validate_request,
+)
 from steward_agents.runctx import RunContext
 
 
@@ -138,7 +153,8 @@ async def test_retry_then_fallback_to_haiku_then_static_ticket():
             return LLMResponse("end_turn", [{"type": "text", "text": "ok " + r["model"]}], Usage(), r["model"])
 
     d = make_deps()
-    mk = lambda llm: ModelChain([RetryFallbackHook("claude-sonnet-5-5", "claude-haiku-5-5", 3, 0.5, d.storage, fake_sleep)], llm)
+    def mk(llm):
+        return ModelChain([RetryFallbackHook("claude-sonnet-5-5", "claude-haiku-5-5", 3, 0.5, d.storage, fake_sleep)], llm)
     llm = Flaky({"claude-sonnet-5-5"})
     resp, ctx = await mk(llm).call(req(), "acceso", RunContext("t", "valeria", "s"))
     assert resp.text == "ok claude-haiku-5-5" and llm.models == ["claude-sonnet-5-5"] * 3 + ["claude-haiku-5-5"]

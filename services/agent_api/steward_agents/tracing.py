@@ -5,7 +5,8 @@ import contextlib
 import functools
 import hashlib
 import os
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 
 def tracing_on() -> bool:

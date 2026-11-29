@@ -1,8 +1,7 @@
-import json
 
-import pytest
 
-from conftest import chat, parse_sse
+from conftest import chat
+
 from steward_agents.runctx import RunContext
 from steward_agents.tools import AGENT_TOOLS, PRIVILEGED_TOOLS, tool_schemas
 
@@ -272,7 +271,7 @@ async def test_old_agent_token_header_is_rejected(client, deps):
 
 
 async def test_ticket_tool_uses_storage(client, deps):
-    evs = await chat(client, "valeria", "t", "hola, necesito ayuda con algo raro")
+    await chat(client, "valeria", "t", "hola, necesito ayuda con algo raro")
     assert deps.storage.tickets and deps.storage.tickets[0]["equipo"] == "gobierno_datos"
 
 
@@ -280,6 +279,7 @@ async def test_permitted_access_with_error_none_is_not_a_fallback():
     """El MCP real devuelve "error": None cuando el acceso esta permitido: no debe caer al fallback."""
     import httpx
     from conftest import make_deps
+
     from steward_agents.app import create_app
     from steward_agents.fake_mcp import FakeMCP
 

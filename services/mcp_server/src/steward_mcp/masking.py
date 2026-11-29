@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 # ----------------------------------------------------------------------------- validators
 
@@ -53,12 +53,12 @@ RX = {
     "email": re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+"),
     "curp": re.compile(r"\b[A-Z]{4}\d{6}[HMX][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9]\d\b"),
     "rfc": re.compile(r"\b[A-Z&Ñ]{3,4}\d{6}[A-Z0-9]{3}\b"),
-    "nie": re.compile(r"\b[XYZ]\d{7}[A-Z]\b", re.I),
-    "nif": re.compile(r"\b\d{8}[A-Z]\b", re.I),
+    "nie": re.compile(r"\b[XYZ]\d{7}[A-Z]\b", re.IGNORECASE),
+    "nif": re.compile(r"\b\d{8}[A-Z]\b", re.IGNORECASE),
     "iban": re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b"),
     "pan": re.compile(r"(?<![\d])(?:\d[ \-]?){12,18}\d(?![\d])"),
     "cedula_pa": re.compile(
-        r"(?<![\w-])(?:(?:PE|E|N)|\d{1,2}(?:AV|PI)?)-\d{1,4}-\d{1,6}(?![\w-])", re.I
+        r"(?<![\w-])(?:(?:PE|E|N)|\d{1,2}(?:AV|PI)?)-\d{1,4}-\d{1,6}(?![\w-])", re.IGNORECASE
     ),
     "telefono": re.compile(
         r"(?<![\w])(?:\+\d{1,3}[ \-]?)?(?:\(?\d{2,4}\)?[ \-])\d{3,4}[ \-]?\d{3,4}(?![\w])"

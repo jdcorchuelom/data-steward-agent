@@ -64,7 +64,7 @@ class Catalog:
             self._tables[tab.fqn] = tab
 
     @classmethod
-    def load(cls, path: Path | str) -> "Catalog":
+    def load(cls, path: Path | str) -> Catalog:
         p = Path(path)
         if not p.exists():
             raise FileNotFoundError(

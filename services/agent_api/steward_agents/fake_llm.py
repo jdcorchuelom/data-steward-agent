@@ -147,7 +147,7 @@ class FakeLLM:
             if d["pais"] != "multi":
                 pais = d["pais"]
             sens = any(c["pii"] != "no" or c["fin_sensible"] != "no" for c in d["columnas"])
-            mp = re.search(r"(?:para|prop[oó]sito:?)\s+(.{6,})", msg, re.I)
+            mp = re.search(r"(?:para|prop[oó]sito:?)\s+(.{6,})", msg, re.IGNORECASE)
             prop = mp.group(1).strip() if mp else None
             if d["pais"] == "multi" and not pais:
                 return "end_turn", _text("¿Para qué país necesitas los datos? Las tablas multi-país se otorgan con filtro por país (R02).")

@@ -7,10 +7,15 @@ es_core_news_sm está instalado se usa; si no, se usa un pipeline spaCy en blanc
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
-from presidio_analyzer import AnalyzerEngine, EntityRecognizer, RecognizerRegistry, RecognizerResult
+from presidio_analyzer import (
+    AnalyzerEngine,
+    EntityRecognizer,
+    RecognizerRegistry,
+    RecognizerResult,
+)
 from presidio_analyzer.nlp_engine import NlpEngine, NlpEngineProvider, SpacyNlpEngine
 
 LANGS = ["es", "en"]
@@ -50,7 +55,7 @@ class _Spec:
 
 
 SPECS = [
-    _Spec("CEDULA_PA", r"(?<![\w-])(?:(?:PE|E|N)-\d{1,4}-\d{3,6}|\d{1,2}-(?:AV|PI)-\d{3,6}|\d{1,2}-\d{3,4}-\d{3,6})(?![\w-])", 0.6, flags=re.I),
+    _Spec("CEDULA_PA", r"(?<![\w-])(?:(?:PE|E|N)-\d{1,4}-\d{3,6}|\d{1,2}-(?:AV|PI)-\d{3,6}|\d{1,2}-\d{3,4}-\d{3,6})(?![\w-])", 0.6, flags=re.IGNORECASE),
     _Spec("CEDULA_CO", r"(?<!\d)\d{6,10}(?!\d)", 0.7, context=("cedula", "cédula", "cc", "c.c", "documento", "identificacion", "identificación")),
     _Spec("DNI_PE", r"(?<!\d)\d{8}(?!\d)", 0.7, context=("dni",)),
     _Spec("RUC", r"(?<!\d)(?:10|15|17|20)\d{9}(?!\d)", 0.6, context=("ruc",)),
@@ -104,12 +109,12 @@ class _BlankSpacyEngine(SpacyNlpEngine):
     def __init__(self):
         import spacy
 
-        super().__init__(models=[{"lang_code": l, "model_name": "blank"} for l in LANGS])
+        super().__init__(models=[{"lang_code": lang, "model_name": "blank"} for lang in LANGS])
         self.nlp = {}
-        for l in LANGS:
-            n = spacy.blank(l)
+        for lang in LANGS:
+            n = spacy.blank(lang)
             n.add_pipe("sentencizer")
-            self.nlp[l] = n
+            self.nlp[lang] = n
 
     def load(self) -> None:  # pragma: no cover
         pass
@@ -145,8 +150,8 @@ class PIIScanner:
         self.mode = mode
         reg = RecognizerRegistry(supported_languages=LANGS)
         for sp in SPECS:
-            for l in LANGS:
-                reg.add_recognizer(RegexContextRecognizer(sp, l))
+            for lang in LANGS:
+                reg.add_recognizer(RegexContextRecognizer(sp, lang))
         self.engine = AnalyzerEngine(registry=reg, nlp_engine=_build_nlp(), supported_languages=LANGS)
 
     def scan(self, text: str) -> list[Finding]:

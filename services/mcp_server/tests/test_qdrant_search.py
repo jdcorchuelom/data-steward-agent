@@ -13,7 +13,7 @@ import pytest
 
 qdrant_client = pytest.importorskip("qdrant_client")
 
-from steward_mcp.search import QdrantBuscador, tokenizar  # noqa: E402
+from steward_mcp.search import QdrantBuscador, tokenizar  # noqa: E402 (tras importorskip)
 
 DIM = 64
 
