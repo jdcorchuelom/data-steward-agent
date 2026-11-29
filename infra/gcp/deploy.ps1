@@ -165,9 +165,16 @@ function Step-Scheduler {
 function Step-Budget {
     $ba = Get-Cfg "BILLING_ACCOUNT"
     if (-not $ba) { throw "Define `$env:BILLING_ACCOUNT (gcloud billing accounts list)" }
+    # El monto va en la moneda de la cuenta de facturacion (p. ej. COP): con otra moneda la API responde INVALID_ARGUMENT.
+    # BUDGET_AMOUNT (en esa moneda) tiene prioridad; si no, BUDGET_USD solo sirve para cuentas en USD.
+    $moneda = Get-G billing accounts describe $ba --format "value(currencyCode)"
+    if (-not $moneda) { $moneda = "USD" }
+    $monto = Get-Cfg "BUDGET_AMOUNT" $BudgetUsd
+    if ($moneda -ne "USD" -and -not (Get-Cfg "BUDGET_AMOUNT")) { throw "La cuenta factura en $moneda: define `$env:BUDGET_AMOUNT en $moneda" }
     try {
-        Invoke-G billing budgets create "--billing-account=$ba" "--display-name=steward-$ProjectId" "--budget-amount=${BudgetUsd}USD" `
-            "--filter-projects=projects/$ProjectId" --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
+        # El filtro exige el NUMERO del proyecto, no su ID.
+        Invoke-G billing budgets create "--billing-account=$ba" "--display-name=steward-$ProjectId" "--budget-amount=$monto$moneda" `
+            "--filter-projects=projects/$ProjectNumber" --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
     } catch { Write-Warning "Presupuesto no creado (quiza ya existe): gcloud billing budgets list --billing-account=$ba" }
 }
 

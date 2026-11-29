@@ -111,7 +111,8 @@ powershell -File scripts\Invoke-WithEnv.ps1 powershell -NoProfile -ExecutionPoli
 | AWS | Athena cobra por dato escaneado (tablas pequeñas: centavos); el resto, capa gratuita |
 | Neon, Qdrant Cloud | planes gratuitos |
 
-Controles: límite de 60 000 tokens por sesión, 20 llamadas MCP por minuto por usuario, evals con muestra y tope de gasto
+**Presupuesto en GCP**: 40 000 COP/mes (~US$ 10) para el proyecto, con alertas por correo al 50, 90 y 100 % (la cuenta
+de facturación es en pesos colombianos). Controles: límite de 60 000 tokens por sesión, 20 llamadas MCP por minuto por usuario, evals con muestra y tope de gasto
 (`--max-usd`). Las evals en modo fake (CI) no gastan tokens.
 
 ## Uso de IA
