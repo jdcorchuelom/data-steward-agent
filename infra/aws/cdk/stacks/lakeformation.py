@@ -55,6 +55,7 @@ class StewardLakeFormation(Stack):
         executor_role: iam.IRole,
         admin_principal_arn: str | None,
         sampler_role: iam.IRole | None = None,
+        omit_executor_table_grant: bool = False,
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -174,6 +175,7 @@ class StewardLakeFormation(Stack):
                 for column in columns:
                     self.column_associations[(table["database"], table["name"], column)] = col_assoc
 
+        self.omit_executor_table_grant = omit_executor_table_grant
         self._grants(account, values, silver_gold, reader_role, executor_role, settings)
         if sampler_role is not None:
             self._sampler_grants(account, silver_gold, sampler_role, settings)
@@ -288,30 +290,22 @@ class StewardLakeFormation(Stack):
             ["capa"],
         )
 
-        # Asignar LF-Tags a columnas (aplicar_tags) exige, ademas de ASSOCIATE sobre el tag, DESCRIBE, ALTER,
-        # DROP, INSERT, SELECT y DELETE con grant option sobre la tabla (docs: TBAC-assigning-tags). Solo
-        # silver/gold. El riesgo queda acotado por IAM: el executor no tiene glue:UpdateTable/DeleteTable ni
-        # lakeformation:GetDataAccess, asi que no puede alterar ni borrar tablas ni leer datos.
-        self._grant(
-            "ExecutorTableTagging",
-            executor_role,
-            policy("TABLE", "capa", silver_gold),
-            ["ALTER", "DROP", "INSERT", "DELETE"],
-            ["ALTER", "DROP", "INSERT", "DELETE"],
-            settings,
-            ["capa"],
-        )
-
         # SELECT con grant option solo en silver/gold. Nunca bronze, y el ejecutor no es admin.
-        self._grant(
-            "ExecutorTableSilverGold",
-            executor_role,
-            policy("TABLE", "capa", silver_gold),
-            ["SELECT", "DESCRIBE"],
-            ["SELECT", "DESCRIBE"],
-            settings,
-            ["capa"],
-        )
+        # Asignar LF-Tags a columnas (aplicar_tags) exige ademas ALTER, DROP, INSERT y DELETE con grant option
+        # sobre la tabla (docs: TBAC-assigning-tags). Un solo recurso: CloudFormation identifica
+        # PrincipalPermissions por principal+recurso. El riesgo queda acotado por IAM: el executor no tiene
+        # glue:UpdateTable/DeleteTable ni lakeformation:GetDataAccess (no altera ni borra tablas ni lee datos).
+        tabla_perms = ["SELECT", "DESCRIBE", "ALTER", "DROP", "INSERT", "DELETE"]
+        if not self.omit_executor_table_grant:
+            self._grant(
+                "ExecutorTableSilverGold",
+                executor_role,
+                policy("TABLE", "capa", silver_gold),
+                tabla_perms,
+                tabla_perms,
+                settings,
+                ["capa"],
+            )
         self._grant(
             "ExecutorDbSilverGold",
             executor_role,

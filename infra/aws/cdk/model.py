@@ -100,6 +100,7 @@ class SynthContext:
     dev_principal_arn: str | None
     admin_principal_arn: str | None
     allow_no_trust: bool
+    omit_executor_table_grant: bool = False
 
     @property
     def bucket_name(self) -> str:
@@ -154,6 +155,9 @@ def load_context(app) -> SynthContext:
     dev_principal = _blank(app.node.try_get_context("devPrincipalArn"))
     admin_principal = _blank(app.node.try_get_context("adminPrincipalArn"))
     allow_no_trust = _truthy(app.node.try_get_context("allowNoTrust"))
+    # Paso 1 de una migracion: retirar el grant de tabla del executor para poder recrearlo con otros
+    # permisos (CloudFormation identifica PrincipalPermissions por principal+recurso y no puede reemplazarlo).
+    omit_executor_table_grant = _truthy(app.node.try_get_context("omitExecutorTableGrant"))
 
     if admin_principal and (
         admin_principal.endswith(f":role/{EXECUTOR_ROLE}")
@@ -180,6 +184,7 @@ def load_context(app) -> SynthContext:
         dev_principal_arn=dev_principal,
         admin_principal_arn=admin_principal,
         allow_no_trust=allow_no_trust,
+        omit_executor_table_grant=omit_executor_table_grant,
     )
 
 

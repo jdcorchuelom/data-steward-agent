@@ -171,10 +171,7 @@ def test_reader_has_no_select_and_executor_never_grants_bronze(templates):
     readers = {k: v for k, v in perms.items() if k.startswith("Reader")}
     executors = {k: v for k, v in perms.items() if k.startswith("Executor")}
     assert len(readers) == 6 + 2
-    assert len(executors) == 6
-    tagging = next(v for k, v in executors.items() if k.startswith("ExecutorTableTagging"))
-    assert sorted(tagging["Properties"]["Permissions"]) == ["ALTER", "DELETE", "DROP", "INSERT"]
-    assert tagging["Properties"]["Resource"]["LFTagPolicy"]["Expression"][0]["TagValues"] == ["silver", "gold"]
+    assert len(executors) == 5
 
     for resource in readers.values():
         props = resource["Properties"]
@@ -190,8 +187,11 @@ def test_reader_has_no_select_and_executor_never_grants_bronze(templates):
         assert "bronze" not in blob
 
     table_grant = next(v for k, v in executors.items() if k.startswith("ExecutorTableSilverGold"))
-    assert table_grant["Properties"]["Permissions"] == ["SELECT", "DESCRIBE"]
-    assert table_grant["Properties"]["PermissionsWithGrantOption"] == ["SELECT", "DESCRIBE"]
+    # SELECT/DESCRIBE para otorgar accesos + ALTER/DROP/INSERT/DELETE que Lake Formation exige para asignar
+    # LF-Tags a columnas; todo con grant option y solo silver/gold.
+    tabla = ["SELECT", "DESCRIBE", "ALTER", "DROP", "INSERT", "DELETE"]
+    assert table_grant["Properties"]["Permissions"] == tabla
+    assert table_grant["Properties"]["PermissionsWithGrantOption"] == tabla
     expression = table_grant["Properties"]["Resource"]["LFTagPolicy"]["Expression"]
     assert expression[0]["TagKey"] == "capa"
     assert expression[0]["TagValues"] == ["silver", "gold"]
@@ -465,3 +465,11 @@ def test_context_rejects_executor_as_admin():
     })
     with pytest.raises(SystemExit, match="steward-grant-executor"):
         load_context(app)
+
+
+def test_migration_flag_omits_only_executor_table_grant():
+    built = build(cdk.App(context={**CONTEXT, "omitExecutorTableGrant": "true"}))
+    perms = _resources(Template.from_stack(built["lf"]), "AWS::LakeFormation::PrincipalPermissions")
+    assert not any(k.startswith("ExecutorTableSilverGold") for k in perms)
+    assert any(k.startswith("ExecutorDbSilverGold") for k in perms)
+    assert any(k.startswith("ReaderTablePolicy") for k in perms)

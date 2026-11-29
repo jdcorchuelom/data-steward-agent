@@ -42,6 +42,7 @@ def build(app: cdk.App) -> dict:
         app, "StewardLakeFormation", env=env, catalog=catalog, bucket=storage.bucket,
         glue=glue, reader_role=iam.reader, executor_role=iam.executor, sampler_role=iam.sampler,
         admin_principal_arn=ctx.admin_principal_arn,
+        omit_executor_table_grant=ctx.omit_executor_table_grant,
     )
 
     # El orden de despliegue sigue las referencias cruzadas. Se declara igual
