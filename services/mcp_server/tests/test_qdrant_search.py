@@ -8,9 +8,10 @@ import os
 import re
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
+# Dependencias opcionales (extra de busqueda vectorial): sin ellas el modulo se omite.
+np = pytest.importorskip("numpy")
 qdrant_client = pytest.importorskip("qdrant_client")
 
 from steward_mcp.search import QdrantBuscador, tokenizar  # noqa: E402 (tras importorskip)
