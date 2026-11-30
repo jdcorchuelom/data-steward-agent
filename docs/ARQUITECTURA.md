@@ -7,6 +7,11 @@ un lakehouse real en AWS. Principio que guía todo el diseño:
 
 ## Componentes y flujo de datos
 
+![Diagrama de arquitectura](img/arquitectura.png)
+
+Imagen generada por código ([infra/diagramas/arquitectura.py](../infra/diagramas/arquitectura.py)); versión vectorial en
+[img/arquitectura.svg](img/arquitectura.svg). Abajo, el mismo flujo en Mermaid.
+
 ```mermaid
 flowchart LR
     U["Navegador<br/>(docente / personas)"] -->|HTTPS + login| CW
@@ -77,7 +82,7 @@ con confianza y justificación → **el steward aprueba, ajusta o rechaza** → 
 | Decisión | Alternativa descartada | Por qué |
 | --- | --- | --- |
 | La política la aplica **código determinista** (motor en el MCP) y el LLM solo la explica | Reglas en el prompt | Un prompt se puede manipular; el código no. Las evals miden que el agente llame al código en vez de decidir solo |
-| **Humano en el circuito** para todo grant y todo tag; el agente no tiene `ejecutar_grant` ni `aplicar_tags` | Aprobación automática por confianza | Son acciones irreversibles en datos de clientes; la guía del curso pide aprobación humana en pasos de riesgo |
+| **Humano en el circuito** para todo grant y todo tag; el agente no tiene `ejecutar_grant` ni `aplicar_tags` | Aprobación automática por confianza | Son acciones irreversibles en datos de clientes; la guía pide aprobación humana en pasos de riesgo |
 | **Multiagente**: supervisor + 4 especialistas con herramientas filtradas | Un solo agente con todas las herramientas | Menos herramientas por agente = menos errores y menos superficie de abuso (el de catálogo no puede crear solicitudes) |
 | **Claude Haiku 5.5** para catálogo, soporte, guardrail semántico y clasificación; **Sonnet 5.5** para supervisor, acceso y revisor | Un solo modelo | Haiku cuesta ~20x menos por token y basta para buscar y clasificar; enrutar bien, aplicar la política y revisar rinden más con Sonnet. La clasificación por lote usa Haiku también como revisor. Medido: clasificar una columna ≈ US$0,001; un caso del golden ≈ US$0,013 |
 | Permisos por **expresiones de LF-Tags** + **data cell filters** | Grants tabla por tabla | Escala con el catálogo; una columna nueva hereda la protección de su tag |

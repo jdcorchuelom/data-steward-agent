@@ -6,6 +6,9 @@ repositorio). La primera carga puede tardar unos segundos: los servicios escalan
 Todo es ficticio: la empresa (Grupo Altamar), las personas y los datos (generados con Faker). Los accesos y etiquetas, en
 cambio, se aplican **de verdad** en Lake Formation de una cuenta AWS sandbox.
 
+Recorrido real con capturas (Carlos, owner de riesgo y steward), paso a paso: [img/demo/](img/demo/)
+(`01_sin_acceso.png` … `12_tag_en_lake_formation.png`).
+
 ## La pantalla
 
 - **Persona** (arriba a la derecha): con quién actúas. Cada usuario de datos tiene su propio rol IAM en AWS.
@@ -70,7 +73,6 @@ steward_chat                       ~5–20 s · ~10 000 tokens · ~US$ 0,01
    └─ respuesta
 ```
 
-Para mostrársela al docente sin darle acceso a la cuenta: en la traza, **Share → Public link**.
 
 ## Más casos para explorar
 

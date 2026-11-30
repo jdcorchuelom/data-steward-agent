@@ -16,10 +16,10 @@ Qué hizo la IA y qué decidió y verificó el autor. Herramientas usadas:
 
 | Etapa | Qué hizo la IA | Qué decidió el autor |
 | --- | --- | --- |
-| Problema | Propuso ideas a partir del material del curso | Eligió gobierno de datos en un lakehouse multinacional real, no simulado; países (CO, PE, PA, MX, ES) y negocios (retail, tarjeta propia, adquirencia) |
+| Problema | - | Eligió gobierno de datos en un lakehouse multinacional real, con datos ficticios pero no simulado, usando herrramientas reales de AWS; países (CO, PE, PA, MX, ES) y negocios (retail, tarjeta propia, adquirencia) |
 | Línea base | Armó el modelo de horas | Aportó las cifras del escenario: 3 stewards, ~50 solicitudes y ~250 columnas nuevas por semana, ~2 M transacciones/día, ~40 000 comercios |
 | Diseño | Redactó el documento de diseño, los contratos y las reglas | Modelo de LF-Tags (`capa`, `dominio`, `pais`, `owner`, `pii`, `fin_sensible`), filtros por país, capas silver/gold, reglas R01–R09 |
-| Modelos y stack | Comparó opciones | Claude en vez de OpenAI, Qdrant, Neon, el stack del docente (LangSmith, Promptfoo, Presidio, Locust); "no todo tiene que ser GCP" |
+| Modelos y stack | Comparó opciones | Claude en vez de OpenAI, Qdrant, Neon, el stack con LangSmith; "no todo tiene que ser GCP" |
 | Implementación | Escribió el código de los tres servicios, las evals y los tests | Revisó, pidió cambios y aceptó |
 | AWS | Grok escribió el CDK y desplegó; Claude Code corrigió los fallos de IAM y Lake Formation | Infraestructura como código (CDK), cuenta sandbox, aprobar cada comando, cambios de permisos |
 | GCP | Escribió los scripts de Cloud Build y despliegue y los ejecutó | Proyecto, habilitar facturación, clave del docente (solo su hash está en Secret Manager) |
@@ -56,4 +56,4 @@ La transparencia también incluye lo que salió mal:
 
 Revisé el contenido generado, entiendo su funcionamiento y asumo la responsabilidad de la entrega.
 
-Nombre: ______________________  Fecha: ____________
+Nombre: Juan Corchuelo  Fecha: 29-Nov-2026

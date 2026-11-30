@@ -28,6 +28,8 @@ Cómo se midió cada uno, la evolución entre iteraciones y la meta no alcanzada
 
 ## Cómo funciona
 
+![Arquitectura](docs/img/arquitectura.png)
+
 ```
  navegador ─login─> chat_web (Cloud Run, público) ─ID token─> agent_api (Cloud Run, privado, LangGraph + Claude)
                                                                  │ guardrails · supervisor · 4 especialistas · revisor
