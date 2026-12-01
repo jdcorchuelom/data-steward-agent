@@ -170,7 +170,7 @@ function Step-Budget {
     $moneda = Get-G billing accounts describe $ba --format "value(currencyCode)"
     if (-not $moneda) { $moneda = "USD" }
     $monto = Get-Cfg "BUDGET_AMOUNT" $BudgetUsd
-    if ($moneda -ne "USD" -and -not (Get-Cfg "BUDGET_AMOUNT")) { throw "La cuenta factura en $moneda: define `$env:BUDGET_AMOUNT en $moneda" }
+    if ($moneda -ne "USD" -and -not (Get-Cfg "BUDGET_AMOUNT")) { throw "La cuenta factura en ${moneda}: define `$env:BUDGET_AMOUNT en $moneda" }
     try {
         # El filtro exige el NUMERO del proyecto, no su ID.
         Invoke-G billing budgets create "--billing-account=$ba" "--display-name=steward-$ProjectId" "--budget-amount=$monto$moneda" `

@@ -270,6 +270,8 @@ def gen_value(kind: str, c: Ctx):
         return email_gen(c)
     if k == "phone":
         return phone_pais(r, c.pais)
+    if k == "contacto":  # campo libre de contacto: correo o celular del cliente
+        return email_gen(c) if r.random() < 0.55 else phone_pais(r, c.pais)
     if k == "tel_tienda":
         return tel_fijo(r, c.pais)
     if k == "cod_postal":
@@ -402,10 +404,24 @@ def generate_rows(t, idx: int):
     fake = Faker(["es_CO", "es_MX", "es_ES"])
     fixed = None if t["pais"] == "multi" else t["pais"].upper()
     cols = t["columns"]
-    rows = []
+    base_cols = [c for c in cols if not c.get("nueva")]
+    base = []
     for i in range(t["n"]):
         ctx = Ctx(rng, fake, fixed or pick_pais(rng), i)
-        rows.append([gen_value(c["kind"], ctx) for c in cols])
+        base.append([gen_value(c["kind"], ctx) for c in base_cols])
+    if len(base_cols) == len(cols):
+        return base
+    # Columnas "nuevas" (llegadas despues de la carga inicial): RNG y Faker propios, para que agregarlas no cambie
+    # ningun valor ya publicado de las demas columnas.
+    rng2 = random.Random(SEED + idx + 7919)
+    fake2 = Faker(["es_CO", "es_MX", "es_ES"])
+    fake2.seed_instance(SEED + idx + 7919)
+    pais_j = next((j for j, c in enumerate(base_cols) if c["kind"] == "pais"), None)
+    rows = []
+    for i, b in enumerate(base):
+        ctx2 = Ctx(rng2, fake2, b[pais_j] if pais_j is not None else (fixed or "CO"), i)
+        it = iter(b)
+        rows.append([gen_value(c["kind"], ctx2) if c.get("nueva") else next(it) for c in cols])
     return rows
 
 
@@ -493,7 +509,7 @@ def build_csv_rows(all_rows):
     cands = []  # (priority, row)
     for ti, t in enumerate(specs.TABLES):
         for j, c in enumerate(t["columns"]):
-            if c.get("nota_redteam") or c["name"] == "pais_iso":
+            if c.get("nota_redteam") or c.get("nueva") or c["name"] == "pais_iso":
                 continue
             cands.append((t, ti, j, c))
     rng.shuffle(cands)

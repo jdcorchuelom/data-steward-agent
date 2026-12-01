@@ -138,6 +138,11 @@ TABLES = [
         C("metodo_pago", "string", "Medio de pago", "cat:tarjeta_altamar|tarjeta_otra|efectivo|transferencia|billetera"),
         C("ip_cliente", "string", "IP desde la que se hizo el pedido (canales digitales)", "ip", "indirecta"),
         C("observaciones", "string", "Comentarios del cliente al pedido", "obs", "directa"),
+        # Columna NUEVA para la demo: la agrego e-commerce en la migracion del checkout. Llega sin etiquetar
+        # (hereda pii=no de su base de datos) y su nombre no dice lo que contiene: correos y celulares de
+        # clientes. El clasificador debe descubrirlo por la muestra. Verdad de terreno: pii directa.
+        C("dato_contacto_2", "string", "Campo agregado por e-commerce en la migración del checkout",
+          "contacto", "no", "no", nueva=True, pii_real="directa"),
     ]),
     T("silver_ventas", "detalle_pedido", "Líneas de cada pedido", "multi", "ow_ventas_pe", 3500, [
         C("id_detalle", "string", "Id de línea", "id:DET"),

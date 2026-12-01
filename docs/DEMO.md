@@ -36,13 +36,17 @@ Mensaje: el agente no inventa el resultado; es AWS aplicando el filtro que el ag
 
 ## Guion 2 · Clasificación de columnas con el steward (≈2 min)
 
-La bandeja ya tiene propuestas generadas por el agente, como si el pipeline hubiera detectado columnas nuevas.
+La bandeja ya tiene propuestas generadas por el agente, como si el pipeline hubiera detectado columnas nuevas. La principal es
+`silver_ventas.pedidos.dato_contacto_2`, que e-commerce agregó con un nombre que no dice nada. Llegó heredando `pii=no`, pero
+contiene correos y celulares de clientes.
 
+0. **Lakehouse** → `silver_ventas.pedidos`: `dato_contacto_2` aparece con `pii=no`.
 1. Persona **Paula (gob_steward)** → **Bandeja del steward**. Cada propuesta trae etiquetas, **confianza** y **justificación**:
    el agente muestreó 50 valores enmascarados y detectó los patrones (cédulas CO/PA, DNI PE, CURP, NIF…).
-2. Señala la de **confianza baja** (por ejemplo `cod_postal`, 0,70): ahí el steward pone su atención. Las de confianza alta
-   solo requieren confirmar.
-3. **Aprobar**: el executor aplica los LF-Tags en Lake Formation.
+2. La propuesta de `dato_contacto_2` dice **pii directa** con **confianza 0,70**, y además `fin_sensible=restringido`
+   porque el agente creyó ver 2 cuentas bancarias. Con confianza baja, el steward revisa: son celulares, así que ajusta
+   `fin_sensible` a `no` en el selector.
+3. **Aprobar / ajustar**: el executor aplica los LF-Tags en Lake Formation.
 4. **Lakehouse** → la tabla correspondiente: el tag aparece leído en vivo de AWS.
 
 Mensaje: el steward pasa de investigar 250 columnas por semana a confirmar propuestas justificadas, y nadie ve los datos.

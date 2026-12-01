@@ -661,6 +661,13 @@
           "descripcion": "Comentarios del cliente al pedido",
           "pii": "directa",
           "fin_sensible": "no"
+        },
+        {
+          "name": "dato_contacto_2",
+          "type": "string",
+          "descripcion": "Campo agregado por e-commerce en la migración del checkout",
+          "pii": "no",
+          "fin_sensible": "no"
         }
       ]
     },
