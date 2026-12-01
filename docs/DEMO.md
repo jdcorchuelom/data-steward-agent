@@ -92,7 +92,8 @@ steward_chat                       ~5–20 s · ~10 000 tokens · ~US$ 0,01
 
 ```powershell
 # revocar en AWS todos los grants de prueba (los data cell filters stw_*)
-powershell -File scripts\Invoke-WithEnv.ps1 services\mcp_server\.venv\Scripts\python.exe scripts\cleanup_grants.py --todos
+cd data-steward-agent
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Invoke-WithEnv.ps1 services\mcp_server\.venv\Scripts\python.exe scripts\cleanup_grants.py --todos
 ```
 
 Generar propuestas nuevas para la bandeja del steward: llamar `/v1/clasificar` como `svc_clasificador` (cada columna cuesta
