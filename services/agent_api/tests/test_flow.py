@@ -326,6 +326,10 @@ async def test_lakehouse_endpoints(client, deps, mcp):
     d = (await client.get("/v1/lakehouse/tabla/silver_credito.cuentas_tarjeta", headers=h)).json()
     assert d["owner"] and d["columnas"]
     assert (await client.get("/v1/lakehouse/tabla/no_existe.tabla", headers=h)).status_code == 404
+    f = (await client.get("/v1/lakehouse/ficha/silver_credito.cuentas_tarjeta", headers=h)).json()
+    assert f["gobierno"]["columnas"] == len(f["columnas"]) and f["accesos"] == []
+    assert (await client.get("/v1/lakehouse/ficha/no_existe.tabla", headers=h)).status_code == 404
+    assert (await client.get("/v1/lakehouse/ficha/x;drop", headers=h)).status_code in (404, 422)
     assert (await client.get("/v1/lakehouse/mis-permisos", headers=h)).json() == {"permisos": []}
     r = (await client.post("/v1/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"}, headers=h)).json()
     assert r["permitido"] is False and r["rol"] == "persona-andres"

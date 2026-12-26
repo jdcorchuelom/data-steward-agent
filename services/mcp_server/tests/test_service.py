@@ -284,3 +284,34 @@ def test_approval_can_be_retried_when_apply_failed(service):
     with pytest.raises(StewardError) as e:
         service.decidir_propuesta(pid, True, "gob_steward")   # ya aplicada: no se reaplica
     assert e.value.code == "estado_invalido"
+
+
+# ----------------------------------------------------- portal del dataset
+def test_ficha_tabla_gobierno_accesos_y_uso(service):
+    f = service.ficha_tabla(CT)
+    assert f["tabla"] == CT and f["owner"] == "ow_riesgo" and f["gobierno"]["al_dia"] is True
+    assert f["accesos"] == [] and f["uso"]["solicitudes"] == 0
+    assert all(CT not in v for v in f["relacionadas"].values())
+
+    p = service.invoke("proponer_tags", {"tabla": CT, "columna": "id_cliente", "pii": "directa",
+                                        "fin_sensible": "no", "confianza": 0.7, "justificacion": "ids"})
+    id_ = crear(service, True)["id_solicitud"]
+    aprobar(service, id_)
+    service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
+
+    f = service.ficha_tabla(CT)
+    cols = {c["name"]: c for c in f["columnas"]}
+    assert cols["id_cliente"]["propuesta"]["confianza"] == 0.7
+    assert f["gobierno"] == {**f["gobierno"], "propuestas_abiertas": 1, "al_dia": False}
+    assert [a["usuario"] for a in f["accesos"]] == ["andres"] and f["accesos"][0]["filtro_pais"] == "PA"
+    assert f["uso"]["por_estado"] == {"ejecutada": 1}
+
+    service.decidir_propuesta(p["id_propuesta"], False, "gob_steward")
+    service.clock = lambda: datetime.now(UTC) + timedelta(days=200)
+    f = service.ficha_tabla(CT)
+    assert f["gobierno"]["al_dia"] is True and f["accesos"] == []  # vencido aunque no se haya revocado aun
+
+
+def test_ficha_tabla_inexistente(service):
+    with pytest.raises(StewardError):
+        service.ficha_tabla("silver_x.no_existe")

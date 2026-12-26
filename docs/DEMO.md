@@ -15,8 +15,10 @@ Recorrido real con capturas (Carlos, owner de riesgo y steward), paso a paso: [i
 - **Chat**: solo para usuarios de datos (Valeria, Andrés, Sofía, Lucía, Carlos, Mateo, Paola).
 - **Bandeja del owner**: aparece al elegir un owner (Diego, Marta, Rosa…). Aprueba o rechaza solicitudes de acceso.
 - **Bandeja del steward**: aparece con Paula (`gob_steward`). Propuestas de etiquetas y tickets de soporte.
-- **Lakehouse (AWS)**: para todos. Muestra el estado real en AWS: tags de cada columna, consulta de prueba en Athena con el
-  rol de la persona y sus accesos vigentes.
+- **Lakehouse (AWS)**: para todos. Es el **portal del dataset**: al elegir una tabla muestra su ficha (descripción, owner,
+  última actualización de su definición en Glue), cuántas columnas son sensibles, si hay etiquetas propuestas por revisar, los tags reales
+  de cada columna, quién tiene acceso vigente y las otras tablas del dominio. Los usuarios de datos tienen además **Solicitar
+  acceso** (abre el chat con la tabla escrita) y **Probar consulta** (Athena con su propio rol). No usa el LLM.
 
 Cada respuesta del chat muestra insignias en vivo (skill en azul, herramientas MCP en verde, guardrail en naranja), el id de
 traza y el costo en USD.

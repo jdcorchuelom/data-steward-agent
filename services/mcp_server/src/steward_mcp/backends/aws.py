@@ -275,6 +275,7 @@ class AwsLakehouse(Lakehouse):
             "pais": tab_tags.get("pais", cat.pais),
             "owner": tab_tags.get("owner", cat.owner),
             "columnas": columnas,
+            "actualizada_en": t["UpdateTime"].isoformat() if t.get("UpdateTime") else None,
         }
 
     def muestrear_columna(self, tabla: str, columna: str, n: int) -> list[str | None]:

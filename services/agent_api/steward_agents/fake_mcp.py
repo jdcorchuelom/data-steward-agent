@@ -182,6 +182,15 @@ class FakeMCP:
         if path == "/admin/tablas":
             return {"tablas": [{"tabla": t, "capa": m["capa"], "dominio": m["dominio"], "pais": m["pais"],
                                 "owner": m["owner"], "descripcion": m["descripcion"]} for t, m in sorted(self.catalog.items())]}
+        if path == "/admin/ficha":
+            d = self.t_describir_tabla(p.get("tabla", ""))
+            if "error" in d:
+                return d
+            cols = [{**c, "propuesta": None} for c in d["columnas"]]
+            sens = sum(1 for c in cols if c.get("pii", "no") != "no" or c.get("fin_sensible", "no") != "no")
+            return {**d, "actualizada_en": None, "columnas": cols,
+                    "gobierno": {"columnas": len(cols), "sensibles": sens, "propuestas_abiertas": 0, "al_dia": True},
+                    "accesos": [], "uso": {"solicitudes": 0, "por_estado": {}}, "relacionadas": {}}
         return {"error": {"code": "ruta_desconocida", "mensaje": path}}
 
     async def admin_post(self, path: str, body: dict) -> dict:

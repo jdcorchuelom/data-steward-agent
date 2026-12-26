@@ -61,10 +61,11 @@
 
       <section id="view-lakehouse" hidden>
         <p class="muted small">Estado real en AWS, leído en vivo: Glue + Lake Formation (LF-Tags y data cell filters) + Athena. Solo lectura.</p>
-        <div class="row"><h2>Catálogo y LF-Tags</h2></div>
+        <div class="row"><h2>Portal del dataset</h2></div>
         <div class="lk-pick">
           <select id="lk-tabla" aria-label="Tabla"></select>
-          <button id="lk-ver" class="ghost">Ver tags</button>
+          <button id="lk-ver" class="ghost">Actualizar</button>
+          <button id="lk-solicitar" class="ghost" hidden>Solicitar acceso</button>
           <button id="lk-probar" hidden>Probar consulta</button>
         </div>
         <div id="lk-detalle"></div>

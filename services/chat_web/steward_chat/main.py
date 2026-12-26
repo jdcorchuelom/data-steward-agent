@@ -281,6 +281,12 @@ def create_app(
             raise HTTPException(status_code=422, detail="tabla invalida (db.tabla)")
         return await forward("GET", f"/v1/lakehouse/tabla/{tabla}", p["id"])
 
+    @app.get("/api/lakehouse/ficha/{tabla}")
+    async def lakehouse_ficha(tabla: str, p: dict = Depends(require_persona())) -> JSONResponse:
+        if not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", tabla):
+            raise HTTPException(status_code=422, detail="tabla invalida (db.tabla)")
+        return await forward("GET", f"/v1/lakehouse/ficha/{tabla}", p["id"])
+
     @app.get("/api/lakehouse/mis-permisos")
     async def lakehouse_permisos(p: dict = Depends(require_persona("usuario"))) -> JSONResponse:
         return await forward("GET", "/v1/lakehouse/mis-permisos", p["id"])

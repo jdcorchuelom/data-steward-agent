@@ -342,6 +342,11 @@ def create_app(settings: Settings | None = None, service: StewardService | None 
         ]
         return JSONResponse({"tablas": sorted(tablas, key=lambda x: x["tabla"])})
 
+    @mcp.custom_route("/admin/ficha", methods=["GET"])
+    async def admin_ficha(request: Request) -> JSONResponse:
+        """Portal del dataset (pestana Lakehouse): ficha, gobierno, accesos vigentes y uso."""
+        return await _admin(svc.ficha_tabla, request.query_params.get("tabla", ""))
+
     @mcp.custom_route("/admin/propuestas", methods=["GET"])
     async def admin_propuestas(request: Request) -> JSONResponse:
         rows = await anyio.to_thread.run_sync(lambda: svc.store.listar_propuestas(request.query_params.get("estado")))

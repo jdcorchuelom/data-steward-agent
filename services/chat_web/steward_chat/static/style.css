@@ -50,7 +50,7 @@ main { max-width: 860px; margin: 0 auto; padding: 1rem; }
 @media (max-width: 520px) { header .persona { margin-left: 0; width: 100%; } header select { max-width: none; flex: 1; } .msg { max-width: 100%; } }
 /* ---------- Lakehouse ---------- */
 .lk-pick { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
-.lk-pick select { flex: 1 1 16rem; width: auto; }
+.lk-pick select { flex: 1 1 16rem; width: auto; min-width: 0; max-width: 100%; }
 .lk-scroll { overflow-x: auto; }
 table.lk { width: 100%; border-collapse: collapse; font-size: .85rem; margin: .4rem 0; }
 table.lk th, table.lk td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -63,3 +63,9 @@ table.lk th { color: var(--muted); font-weight: 600; }
 .lk-result.denied { border-left-color: var(--bad); }
 .lk-result.allowed { border-left-color: var(--ok); }
 code.sql { display: block; font-size: .8rem; padding: .4rem .6rem; margin: .4rem 0; border-radius: 6px; background: var(--bg); overflow-x: auto; white-space: pre; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; margin-top: .6rem; }
+.kpi { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; display: flex; flex-direction: column; }
+.kpi strong { font-size: 1.35rem; }
+.kpi.ok strong { color: var(--ok); } .kpi.warn strong { color: var(--warn); }
+.rel { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-top: .4rem; }
+button.chip { padding: .15rem .6rem; font-size: .8rem; }

@@ -233,6 +233,11 @@ def create_app(deps: Deps | None = None) -> FastAPI:
     async def lakehouse_tabla(tabla: str = FPath(pattern=r"^[a-z0-9_]+\.[a-z0-9_]+$"), who=Depends(auth_any)):
         return await mcp_or_502(deps.mcp.call_tool("describir_tabla", {"tabla": tabla}))
 
+    @app.get("/v1/lakehouse/ficha/{tabla}")
+    async def lakehouse_ficha(tabla: str = FPath(pattern=r"^[a-z0-9_]+\.[a-z0-9_]+$"), who=Depends(auth_any)):
+        """Portal del dataset: ficha, gobierno, accesos vigentes y uso (sin LLM)."""
+        return await mcp_or_502(deps.mcp.admin_get("/admin/ficha", {"tabla": tabla}))
+
     def require_usuario(who) -> str:
         user, kind = who
         if kind != "usuario":

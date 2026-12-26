@@ -336,6 +336,7 @@ function tabla(headers, rows) {
 
 async function loadLakehouse() {
   $("lk-probar").hidden = !esUsuario();
+  $("lk-solicitar").hidden = !esUsuario();
   $("lk-permisos-box").hidden = !esUsuario();
   $("lk-probar").textContent = esUsuario() ? "Probar consulta como " + state.persona.id : "Probar consulta";
   const sel = $("lk-tabla");
@@ -352,20 +353,86 @@ async function loadLakehouse() {
   if (esUsuario()) loadPermisos();
 }
 
+function kpi(valor, titulo, cls) {
+  const k = el("div", "kpi " + (cls || ""));
+  k.append(el("strong", "", String(valor)), el("span", "muted small", titulo));
+  return k;
+}
+
+function propuestaCell(p) {
+  if (!p) return "";
+  const pct = Math.round((p.confianza || 0) * 100);
+  return el("span", "tag warn", "pii=" + p.pii + " · fin=" + p.fin_sensible + " (" + pct + " %)");
+}
+
+let fichaSeq = 0;  // si el usuario cambia de tabla mientras carga, solo se pinta la ultima pedida
 async function verTabla() {
-  const box = $("lk-detalle"), t = $("lk-tabla").value;
+  const box = $("lk-detalle"), t = $("lk-tabla").value, seq = ++fichaSeq;
   $("lk-resultado").replaceChildren();
   if (!t) return;
   box.replaceChildren(el("p", "muted", "Leyendo Glue y Lake Formation…"));
   try {
-    const d = await api("/api/lakehouse/tabla/" + encodeURIComponent(t));
-    const it = el("div", "item");
-    it.appendChild(el("strong", "", d.tabla));
-    it.appendChild(el("p", "muted small", "capa=" + d.capa + " · dominio=" + d.dominio + " · pais=" + d.pais + " · owner=" + d.owner));
-    it.appendChild(tabla(["Columna", "Tipo", "PII", "Financiero", "Descripción"],
-      (d.columnas || []).map((c) => [c.name, c.type, tagCell("pii", c.pii), tagCell("fin_sensible", c.fin_sensible), c.descripcion || ""])));
-    box.replaceChildren(it);
-  } catch (e) { box.replaceChildren(el("p", "error", e.message)); }
+    const d = await api("/api/lakehouse/ficha/" + encodeURIComponent(t));
+    if (seq !== fichaSeq) return;
+    const g = d.gobierno || {}, accesos = d.accesos || [], uso = d.uso || {}, rel = d.relacionadas || {};
+
+    const ficha = el("div", "item");
+    ficha.appendChild(el("strong", "", d.tabla));
+    if (d.descripcion) ficha.appendChild(el("p", "", d.descripcion));
+    ficha.appendChild(el("p", "muted small", "capa=" + d.capa + " · dominio=" + d.dominio + " · pais=" + d.pais + " · owner=" + d.owner +
+      (d.actualizada_en ? " · definición actualizada en Glue: " + new Date(d.actualizada_en).toLocaleString() : "")));
+    const ks = el("div", "kpis");
+    ks.append(
+      kpi(g.columnas || 0, "columnas"),
+      kpi(g.sensibles || 0, "sensibles (PII o financieras)"),
+      kpi(g.al_dia ? "Sí" : g.propuestas_abiertas || 0, g.al_dia ? "etiquetas al día" : "propuestas por revisar", g.al_dia ? "ok" : "warn"),
+      kpi(accesos.length, "accesos vigentes"),
+      kpi(uso.solicitudes || 0, "solicitudes recibidas"));
+    ficha.appendChild(ks);
+
+    const cols = el("div", "item");
+    cols.appendChild(el("strong", "", "Columnas y LF-Tags"));
+    cols.appendChild(tabla(["Columna", "Tipo", "PII", "Financiero", "Propuesta del agente", "Descripción"],
+      (d.columnas || []).map((c) => [c.name, c.type, tagCell("pii", c.pii), tagCell("fin_sensible", c.fin_sensible),
+        propuestaCell(c.propuesta), c.descripcion || ""])));
+
+    const acc = el("div", "item");
+    acc.appendChild(el("strong", "", "Quién tiene acceso"));
+    acc.appendChild(accesos.length
+      ? tabla(["Usuario", "País", "Columnas excluidas", "Vence"], accesos.map((a) => [a.usuario, a.filtro_pais || "todos",
+          (a.columnas_excluidas || []).join(", ") || "ninguna", a.expira_en ? new Date(a.expira_en).toLocaleDateString() : ""]))
+      : el("p", "muted", "Nadie tiene un acceso vigente otorgado por el agente."));
+    const estados = Object.entries(uso.por_estado || {});
+    if (estados.length) acc.appendChild(el("p", "muted small", "Solicitudes: " + estados.map(([k, n]) => k + " " + n).join(" · ")));
+
+    const partes = [ficha, cols, acc];
+    if (Object.keys(rel).length) {
+      const r = el("div", "item");
+      r.appendChild(el("strong", "", "Otras tablas del dominio " + d.dominio));
+      for (const capa of ["bronze", "silver", "gold"]) {
+        if (!rel[capa]) continue;
+        const fila = el("div", "rel"); fila.appendChild(el("span", "muted small", capa));
+        for (const x of rel[capa]) {
+          const b = el("button", "ghost chip", x); b.type = "button";
+          b.onclick = () => { $("lk-tabla").value = x; verTabla(); };
+          fila.appendChild(b);
+        }
+        r.appendChild(fila);
+      }
+      partes.push(r);
+    }
+    box.replaceChildren(...partes);
+  } catch (e) { if (seq === fichaSeq) box.replaceChildren(el("p", "error", e.message)); }
+}
+
+// Lleva al chat con la tabla escrita; no envia: el proposito lo pone la persona.
+function solicitarAcceso() {
+  const t = $("lk-tabla").value, inp = $("chat-input");
+  if (!t) return;
+  switchTab("chat");
+  inp.value = "Necesito acceso a " + t + " para ";
+  inp.focus();
+  inp.setSelectionRange(inp.value.length, inp.value.length);
 }
 
 async function probarConsulta() {
@@ -407,6 +474,7 @@ async function loadPermisos() {
 $("lk-ver").addEventListener("click", verTabla);
 $("lk-tabla").addEventListener("change", verTabla);
 $("lk-probar").addEventListener("click", probarConsulta);
+$("lk-solicitar").addEventListener("click", solicitarAcceso);
 $("lk-permisos-refresh").addEventListener("click", loadPermisos);
 $("tickets-estado").addEventListener("change", loadTickets);
 

@@ -504,6 +504,55 @@ class StewardService:
         return {"estado": "aplicada"}
 
     # ----------------------------------------------------------------- admin ops
+    def ficha_tabla(self, tabla: str) -> dict[str, Any]:
+        """Portal del dataset: ficha, gobierno, accesos vigentes y uso de una tabla (solo lectura, sin LLM)."""
+        t = self._tabla(tabla)
+        info = self.lakehouse.obtener_tabla(tabla)
+        now = self.clock()
+
+        props = [p for p in self.store.listar_propuestas() if p.get("tabla") == t.fqn]
+        abiertas = {p["columna"]: p for p in props if p["estado"] in ("pendiente_steward", "aprobada_steward")}
+        columnas = []
+        for c in info["columnas"]:
+            p = abiertas.get(c["name"])
+            columnas.append({**c, "propuesta": (
+                {"pii": p["pii"], "fin_sensible": p["fin_sensible"], "confianza": p["confianza"], "estado": p["estado"]}
+                if p else None)})
+        sensibles = [c for c in columnas if c["pii"] != "no" or c["fin_sensible"] != "no"]
+
+        sols = [s for s in self.store.listar_solicitudes() if t.fqn in (s.get("tablas") or [])]
+        accesos = [
+            {"usuario": s["usuario"], "filtro_pais": s.get("filtro_pais"),
+             "columnas_excluidas": s.get("columnas_excluidas") or [], "expira_en": _iso(s.get("expira_en"))}
+            for s in sols
+            if s["estado"] == "ejecutada" and (s.get("expira_en") is None or s["expira_en"] > now)
+        ]
+        por_estado: dict[str, int] = {}
+        for s in sols:
+            por_estado[s["estado"]] = por_estado.get(s["estado"], 0) + 1
+
+        # Mismo dominio en las demas capas (bronze -> silver -> gold): contexto de donde viene y a donde va.
+        relacionadas: dict[str, list[str]] = {}
+        for o in self.catalog.tables():
+            if o.dominio == t.dominio and o.fqn != t.fqn:
+                relacionadas.setdefault(o.capa, []).append(o.fqn)
+
+        return {
+            **{k: info[k] for k in ("tabla", "capa", "dominio", "pais", "owner")},
+            "descripcion": t.descripcion,
+            "actualizada_en": info.get("actualizada_en"),
+            "columnas": columnas,
+            "gobierno": {
+                "columnas": len(columnas),
+                "sensibles": len(sensibles),
+                "propuestas_abiertas": len(abiertas),
+                "al_dia": not abiertas,
+            },
+            "accesos": accesos,
+            "uso": {"solicitudes": len(sols), "por_estado": por_estado},
+            "relacionadas": {k: sorted(v) for k, v in sorted(relacionadas.items())},
+        }
+
     def revocar_vencidos(self) -> dict[str, Any]:
         now = self.clock()
         revocadas, errores = [], []

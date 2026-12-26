@@ -45,6 +45,8 @@ def fake_agent(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"tablas": [{"tabla": "silver_credito.cuentas_tarjeta"}]})
     if p == "/v1/lakehouse/tabla/silver_credito.cuentas_tarjeta":
         return httpx.Response(200, json={"tabla": "silver_credito.cuentas_tarjeta", "columnas": []})
+    if p == "/v1/lakehouse/ficha/silver_credito.cuentas_tarjeta":
+        return httpx.Response(200, json={"tabla": "silver_credito.cuentas_tarjeta", "columnas": [], "accesos": []})
     if p == "/v1/lakehouse/mis-permisos":
         return httpx.Response(200, json={"permisos": []})
     if p == "/v1/lakehouse/probar":
@@ -250,6 +252,8 @@ def test_lakehouse_proxy(client):
     assert client.get("/api/lakehouse/tablas").json()["tablas"][0]["tabla"] == "silver_credito.cuentas_tarjeta"
     assert client.get("/api/lakehouse/tabla/silver_credito.cuentas_tarjeta").status_code == 200
     assert client.get("/api/lakehouse/tabla/x;drop").status_code == 422
+    assert client.get("/api/lakehouse/ficha/silver_credito.cuentas_tarjeta").json()["accesos"] == []
+    assert client.get("/api/lakehouse/ficha/x;drop").status_code == 422
     assert client.post("/api/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"}).status_code == 403
     client.post("/api/persona", json={"persona": "andres"})
     r = client.post("/api/lakehouse/probar", json={"tabla": "silver_credito.cuentas_tarjeta"})
