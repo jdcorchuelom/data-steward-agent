@@ -1,0 +1,27 @@
+# Linaje DECLARADO del lakehouse de Grupo Altamar: tabla -> de que tablas se alimenta.
+# No se detecta solo: los datos son sinteticos y no hay pipelines que lo reporten. Lo mantiene el equipo de datos y
+# lo muestra el portal del dataset. Un test valida que todas las tablas existan en el catalogo y que no haya ciclos.
+linaje:
+  silver_clientes.clientes: [bronze_clientes.clientes_raw]
+  silver_clientes.direcciones: [bronze_clientes.clientes_raw]
+  silver_ventas.pedidos: [silver_clientes.clientes, silver_ventas.tiendas]
+  silver_ventas.detalle_pedido: [silver_ventas.pedidos, silver_supply.productos]
+  silver_credito.cuentas_tarjeta: [silver_credito.solicitudes_credito]
+  silver_credito.movimientos_tarjeta: [silver_credito.cuentas_tarjeta]
+  silver_credito.solicitudes_credito: [bronze_credito.buro_crudo]
+  silver_pagos.transacciones_comercio: [bronze_pagos.eventos_pos_raw, silver_pagos.comercios]
+  silver_pagos.contracargos: [silver_pagos.transacciones_comercio]
+  silver_rrhh.nomina: [silver_rrhh.empleados]
+  silver_supply.inventario: [silver_supply.productos]
+  silver_marketing.leads: [silver_marketing.campanas]
+  gold_ventas.ventas_diarias_pe: [silver_ventas.pedidos, silver_ventas.detalle_pedido, silver_supply.productos]
+  gold_ventas.ventas_diarias_co: [silver_ventas.pedidos, silver_ventas.detalle_pedido, silver_supply.productos]
+  gold_pagos.liquidaciones_diarias_pa: [silver_pagos.transacciones_comercio, silver_pagos.comercios]
+  gold_pagos.volumen_comercios_mx: [silver_pagos.transacciones_comercio, silver_pagos.contracargos, silver_pagos.comercios]
+  gold_riesgo.cartera_mensual_pa: [silver_credito.cuentas_tarjeta, silver_clientes.clientes]
+  gold_riesgo.mora_por_segmento: [silver_credito.cuentas_tarjeta, silver_clientes.clientes]
+  gold_finanzas.resultados_mensuales: [silver_finanzas.asientos_contables]
+  gold_marketing.conversion_campanas_es: [silver_marketing.campanas, silver_marketing.leads]
+  gold_clientes.segmentos_agregados: [silver_clientes.clientes, silver_ventas.pedidos]
+  gold_supply.rotacion_inventario: [silver_supply.inventario, silver_supply.productos]
+  gold_rrhh.headcount_mensual: [silver_rrhh.empleados, silver_rrhh.nomina]

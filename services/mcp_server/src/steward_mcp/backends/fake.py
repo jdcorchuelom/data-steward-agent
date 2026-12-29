@@ -52,6 +52,16 @@ class FakeLakehouse(Lakehouse):
             return list(col["muestras"])[:n]
         return synthetic.valores(t, columna, n)
 
+    def perfilar(self, tabla: str, n: int, usuario: str | None = None) -> dict[str, Any]:
+        t = self.catalog.get(tabla)
+        if self.on_query:
+            self.on_query({"tabla": tabla, "operacion": "perfil", "usuario": usuario, "estado": "SUCCEEDED",
+                           "bytes": 1000, "ms": 5})
+        cols = [c["name"] for c in t.columns]
+        vals = [self.muestrear_columna(tabla, c, n) for c in cols]
+        return {"filas": 1000, "archivos": 1, "datos_en": None, "columnas": cols,
+                "muestra": [list(r) for r in zip(*vals, strict=False)]}
+
     # --------------------------------------------------------------- writes
     def otorgar(
         self,

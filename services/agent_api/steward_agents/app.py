@@ -238,6 +238,11 @@ def create_app(deps: Deps | None = None) -> FastAPI:
         """Portal del dataset: ficha, gobierno, accesos vigentes y uso (sin LLM)."""
         return await mcp_or_502(deps.mcp.admin_get("/admin/ficha", {"tabla": tabla}))
 
+    @app.post("/v1/lakehouse/perfil")
+    async def lakehouse_perfil(body: ProbarIn, who=Depends(auth_any)):
+        """Filas, ultima carga y muestra enmascarada (consulta Athena; sin LLM)."""
+        return await mcp_or_502(deps.mcp.admin_post("/admin/perfil", {"tabla": body.tabla, "usuario": who[0]}))
+
     def require_usuario(who) -> str:
         user, kind = who
         if kind != "usuario":

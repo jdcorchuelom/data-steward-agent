@@ -18,7 +18,7 @@ from .backends.base import Lakehouse
 from .catalog import Catalog
 from .config import PAISES, Settings
 from .errors import StewardError
-from .masking import analizar_muestra, redactar
+from .masking import analizar_muestra, enmascarar, redactar
 from .policy import PENDIENTE_OWNER, RECHAZADA, PolicyEngine, Solicitud
 from .ratelimit import RateLimiter
 from .search import Buscador
@@ -139,6 +139,18 @@ def _iso(d: Any) -> str | None:
     return d.isoformat() if isinstance(d, datetime) else d
 
 
+# Athena (us-east-1): US$ 5 por TB escaneado, con minimo de 10 MB por consulta; las fallidas no se cobran.
+ATHENA_USD_TB = 5.0
+ATHENA_MIN_BYTES = 10 * 1024**2
+DIAS_POR_VENCER = 7
+
+
+def costo_athena(estado: str, bytes_: int) -> float:
+    if estado == "FAILED":
+        return 0.0
+    return max(bytes_, ATHENA_MIN_BYTES) / 1024**4 * ATHENA_USD_TB
+
+
 class StewardService:
     def __init__(
         self,
@@ -152,6 +164,7 @@ class StewardService:
         *,
         clock: Callable[[], datetime] = utcnow,
         limiter: RateLimiter | None = None,
+        linaje: dict[str, list[str]] | None = None,
         require_preview: bool = False,
     ):
         self.settings = settings
@@ -161,6 +174,8 @@ class StewardService:
         self.users = {u["id"]: u for u in personas.get("usuarios", [])}
         self.steward_id = personas.get("steward", {}).get("id", "gob_steward")
         self.lakehouse = lakehouse
+        lakehouse.on_query = self._registrar_consulta
+        self.linaje = linaje or {}
         self.store = store
         self.buscador = buscador
         self.clock = clock
@@ -551,7 +566,104 @@ class StewardService:
             "accesos": accesos,
             "uso": {"solicitudes": len(sols), "por_estado": por_estado},
             "relacionadas": {k: sorted(v) for k, v in sorted(relacionadas.items())},
+            "linaje": self._linaje(t.fqn),
+            "alertas": self._alertas(sols, len(abiertas), now),
+            "historial": self._historial(sols, props),
+            "consumo": self._consumo(t.fqn),
         }
+
+    def _registrar_consulta(self, q: dict[str, Any]) -> None:
+        try:
+            self.store.audit("athena", q.get("usuario"), None, {k: v for k, v in q.items() if k != "usuario"})
+        except Exception:  # medir el consumo nunca debe tumbar la consulta
+            log.exception("no se pudo registrar el consumo de Athena")
+
+    def _linaje(self, fqn: str) -> dict[str, list[dict[str, str]]]:
+        capas = {t.fqn: t.capa for t in self.catalog.tables()}
+        desde = [x for x in self.linaje.get(fqn, []) if x in capas]
+        hacia = sorted(k for k, v in self.linaje.items() if fqn in v and k in capas)
+        return {"desde": [{"tabla": x, "capa": capas[x]} for x in desde],
+                "hacia": [{"tabla": x, "capa": capas[x]} for x in hacia]}
+
+    @staticmethod
+    def _alertas(sols: list[dict[str, Any]], propuestas: int, now: datetime) -> list[dict[str, str]]:
+        out = []
+        if propuestas:
+            out.append({"nivel": "warn", "texto": f"Propuestas de etiquetas por revisar: {propuestas}."})
+        pendientes = [s for s in sols if s["estado"] == "pendiente_owner"]
+        if pendientes:
+            out.append({"nivel": "warn", "texto": f"Solicitudes de acceso que esperan a {pendientes[0]['owner']}: {len(pendientes)}."})
+        for s in sols:
+            exp = s.get("expira_en")
+            if s["estado"] != "ejecutada" or exp is None:
+                continue
+            if exp <= now:
+                out.append({"nivel": "bad", "texto": f"El acceso de {s['usuario']} venció y falta revocarlo en AWS."})
+            elif exp <= now + timedelta(days=DIAS_POR_VENCER):
+                out.append({"nivel": "warn", "texto": f"El acceso de {s['usuario']} vence el {exp:%Y-%m-%d}."})
+        return out
+
+    @staticmethod
+    def _historial(sols: list[dict[str, Any]], props: list[dict[str, Any]], n: int = 12) -> list[dict[str, Any]]:
+        ev: list[tuple[datetime, str, str]] = []
+
+        def add(ts: Any, quien: str | None, texto: str) -> None:
+            if isinstance(ts, datetime):
+                ev.append((ts, quien or "política", texto))
+
+        for s in sols:
+            add(s.get("creado_en"), s["usuario"], f"pidió acceso ({s.get('filtro_pais') or 'todos los países'}); hoy: {s['estado']}")
+            if s.get("aprobado_por"):
+                add(s.get("decidido_en"), s["aprobado_por"],
+                    f"{'rechazó' if s['estado'] == 'rechazada' else 'aprobó'} el acceso de {s['usuario']}")
+        for p in props:
+            if p.get("revisado_por") == "limpieza_pruebas":  # descartes masivos de las evals, no son decisiones
+                continue
+            tags = f"{p['columna']}: pii={p['pii']}, fin_sensible={p['fin_sensible']}"
+            add(p.get("creado_en"), "agente", f"propuso etiquetas para {p['columna']}")
+            if p.get("revisado_por"):
+                add(p.get("revisado_en"), p["revisado_por"],
+                    f"{'rechazó' if p['estado'] == 'rechazada' else 'aprobó'} etiquetas de {tags}")
+        ev.sort(key=lambda e: e[0], reverse=True)
+        return [{"ts": _iso(ts), "quien": q, "texto": x} for ts, q, x in ev[:n]]
+
+    def _consumo(self, fqn: str, n: int = 8) -> dict[str, Any]:
+        filas = [
+            {"ts": _iso(r.get("ts")), "usuario": r.get("usuario"), "operacion": d.get("operacion"),
+             "estado": d.get("estado"), "bytes": d.get("bytes", 0), "ms": d.get("ms", 0),
+             "costo_usd": costo_athena(d.get("estado", ""), d.get("bytes", 0))}
+            for r in self.store.consultas_tabla(fqn) for d in (r["detalle"],)
+        ]
+        return {
+            "consultas": len(filas),
+            "bytes": sum(f["bytes"] for f in filas),
+            "costo_usd": sum(f["costo_usd"] for f in filas),
+            "desde": filas[-1]["ts"] if filas else None,
+            "ultimas": filas[:n],
+        }
+
+    def perfil_tabla(self, tabla: str, usuario: str) -> dict[str, Any]:
+        """Perfil a demanda (consulta Athena): filas, ultima carga y muestra enmascarada.
+
+        Lo ve cualquier persona, con o sin acceso: ningun valor sale en claro. Las columnas sensibles
+        van como *** y del resto solo se ve la forma (A/a/9)."""
+        t = self._tabla(tabla)
+        if t.capa == "bronze":  # el rol de muestreo no tiene bronze (R01)
+            raise StewardError("bronze_no_muestra", "Las tablas bronze no se muestran: tienen datos crudos sin depurar (R01).")
+        if not self.limiter.allow(f"perfil:{usuario}"):
+            raise StewardError("rate_limited", f"Limite de {self.limiter.limit} perfiles por minuto; espera un momento.")
+        sensibles = {
+            c["name"] for c in self.lakehouse.obtener_tabla(tabla)["columnas"]
+            if c["pii"] != "no" or c["fin_sensible"] != "no"
+        }
+        p = self.lakehouse.perfilar(tabla, 5, usuario)
+        pais = None if t.pais == "multi" else t.pais
+        filas = [
+            {c: None if v is None else "***" if c in sensibles else enmascarar(str(v), pais)
+             for c, v in zip(p["columnas"], fila, strict=False)}
+            for fila in p.pop("muestra")
+        ]
+        return {"tabla": t.fqn, **p, "muestra": filas}
 
     def revocar_vencidos(self) -> dict[str, Any]:
         now = self.clock()

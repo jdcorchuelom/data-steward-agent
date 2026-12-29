@@ -69,3 +69,11 @@ code.sql { display: block; font-size: .8rem; padding: .4rem .6rem; margin: .4rem
 .kpi.ok strong { color: var(--ok); } .kpi.warn strong { color: var(--warn); }
 .rel { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-top: .4rem; }
 button.chip { padding: .15rem .6rem; font-size: .8rem; }
+.alerta { margin: .6rem 0 0; padding: .4rem .7rem; border-left: 3px solid var(--warn); background: var(--bg); font-size: .9rem; }
+.alerta.bad { border-left-color: var(--bad); }
+.linaje { display: flex; gap: .75rem; align-items: center; margin-top: .5rem; }
+.lin-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; align-items: flex-start; }
+.lin-col .chip, .lin-actual { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.lin-actual { padding: .3rem .6rem; border: 1px solid var(--accent); border-radius: 8px; font-size: .85rem; font-weight: 600; }
+.lin-flecha { color: var(--muted); }
+@media (max-width: 620px) { .linaje { flex-direction: column; align-items: flex-start; } .lin-flecha { transform: rotate(90deg); } }

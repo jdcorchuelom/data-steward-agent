@@ -190,11 +190,20 @@ class FakeMCP:
             sens = sum(1 for c in cols if c.get("pii", "no") != "no" or c.get("fin_sensible", "no") != "no")
             return {**d, "actualizada_en": None, "columnas": cols,
                     "gobierno": {"columnas": len(cols), "sensibles": sens, "propuestas_abiertas": 0, "al_dia": True},
-                    "accesos": [], "uso": {"solicitudes": 0, "por_estado": {}}, "relacionadas": {}}
+                    "accesos": [], "uso": {"solicitudes": 0, "por_estado": {}}, "relacionadas": {},
+                    "linaje": {"desde": [], "hacia": []}, "alertas": [], "historial": [],
+                    "consumo": {"consultas": 0, "bytes": 0, "costo_usd": 0.0, "desde": None, "ultimas": []}}
         return {"error": {"code": "ruta_desconocida", "mensaje": path}}
 
     async def admin_post(self, path: str, body: dict) -> dict:
         self.calls.append((path, copy.deepcopy(body)))
+        if path == "/admin/perfil":
+            d = self.t_describir_tabla(body.get("tabla", ""))
+            if "error" in d:
+                return d
+            cols = [c["name"] for c in d["columnas"]]
+            return {"tabla": d["tabla"], "filas": 1000, "archivos": 1, "datos_en": None, "columnas": cols,
+                    "muestra": [dict.fromkeys(cols, "***")]}
         if path == "/admin/decidir-solicitud":
             s = self.solicitudes.get(body.get("id_solicitud"))
             if not s:

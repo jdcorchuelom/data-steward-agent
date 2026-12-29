@@ -96,3 +96,8 @@ def load_policy(path: Path | str) -> dict[str, Any]:
 
 def load_personas(path: Path | str) -> dict[str, Any]:
     return load_yaml(path)
+
+
+def load_linaje(path: Path | str) -> dict[str, list[str]]:
+    """Linaje declarado (tabla -> tablas de origen). Opcional: sin archivo, el portal no muestra linaje."""
+    return (load_yaml(path).get("linaje") or {}) if Path(path).exists() else {}

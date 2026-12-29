@@ -315,3 +315,71 @@ def test_ficha_tabla_gobierno_accesos_y_uso(service):
 def test_ficha_tabla_inexistente(service):
     with pytest.raises(StewardError):
         service.ficha_tabla("silver_x.no_existe")
+
+
+def test_perfil_enmascara_todo_y_mide_el_consumo(service):
+    info = {c["name"]: c for c in service.ficha_tabla(CT)["columnas"]}
+    p = service.perfil_tabla(CT, "carlos")
+    assert p["filas"] == 1000 and p["muestra"]
+    crudos = {c: set(service.lakehouse.muestrear_columna(CT, c, 5)) for c in p["columnas"]}
+    for fila in p["muestra"]:
+        for c, v in fila.items():
+            if info[c]["pii"] != "no" or info[c]["fin_sensible"] != "no":
+                assert v == "***"
+            elif any(ch.isalnum() for x in crudos[c] for ch in str(x)):
+                assert v not in crudos[c] or set(v) <= set("Aa9 -:./*")
+    c = service.ficha_tabla(CT)["consumo"]
+    assert c["consultas"] == 1 and c["ultimas"][0]["usuario"] == "carlos" and c["bytes"] == 1000
+    assert c["costo_usd"] == pytest.approx(5 * 10 / 1024**2)  # se cobra el minimo de 10 MB
+
+
+def test_perfil_no_muestra_bronze_y_tiene_limite(service):
+    bronze = next(t.fqn for t in service.catalog.tables() if t.capa == "bronze")
+    with pytest.raises(StewardError, match="bronze"):
+        service.perfil_tabla(bronze, "carlos")
+    service.limiter = RateLimiter(1, 60.0)
+    service.perfil_tabla(CT, "carlos")
+    with pytest.raises(StewardError, match="Limite"):
+        service.perfil_tabla(CT, "carlos")
+
+
+def test_medir_consumo_no_tumba_la_consulta(service, monkeypatch):
+    def falla(*a, **k):
+        raise RuntimeError("db caida")
+    monkeypatch.setattr(service.store, "audit", falla)
+    assert service.perfil_tabla(CT, "carlos")["filas"] == 1000
+
+
+def test_alertas_e_historial(service):
+    id_ = crear(service, True)["id_solicitud"]
+    assert "ow_riesgo" in service.ficha_tabla(CT)["alertas"][0]["texto"]
+    aprobar(service, id_)
+    service.invoke("ejecutar_grant", {"id_solicitud": id_, "aprobado_por": "ow_riesgo"})
+    f = service.ficha_tabla(CT)
+    assert f["alertas"] == [] and {h["quien"] for h in f["historial"]} >= {"andres"}
+    exp = service.store.get_solicitud(id_)["expira_en"]
+    service.clock = lambda: exp - timedelta(days=3)
+    assert "vence el" in service.ficha_tabla(CT)["alertas"][0]["texto"]
+    service.clock = lambda: exp + timedelta(days=1)
+    assert service.ficha_tabla(CT)["alertas"][0]["nivel"] == "bad"
+
+
+def test_linaje_declarado_valido_y_en_ambos_sentidos(service):
+    from steward_mcp.catalog import Catalog
+    from steward_mcp.config import REPO_ROOT, load_linaje
+
+    lin = load_linaje(REPO_ROOT / "config" / "linaje.yaml")
+    real = {t.fqn for t in Catalog.load(REPO_ROOT / "data" / "catalog" / "catalog.json").tables()}
+    assert lin and set(lin) | {x for v in lin.values() for x in v} <= real
+
+    def visitar(t, camino=()):
+        assert t not in camino, f"ciclo en el linaje: {camino + (t,)}"
+        for x in lin.get(t, []):
+            visitar(x, camino + (t,))
+    for t in lin:
+        visitar(t)
+
+    otra = next(t.fqn for t in service.catalog.tables() if t.fqn != CT)
+    service.linaje = {CT: [otra, "no.existe"]}
+    assert [x["tabla"] for x in service.ficha_tabla(CT)["linaje"]["desde"]] == [otra]
+    assert [x["tabla"] for x in service.ficha_tabla(otra)["linaje"]["hacia"]] == [CT]

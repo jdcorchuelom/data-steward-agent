@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
@@ -30,6 +31,9 @@ def expresion_filtro(filtro_pais: str | None) -> str | None:
 
 
 class Lakehouse(ABC):
+    # El servicio lo conecta para medir el consumo: recibe {tabla, operacion, usuario, estado, bytes, ms} por consulta.
+    on_query: Callable[[dict[str, Any]], None] | None = None
+
     @abstractmethod
     def obtener_tabla(self, tabla: str) -> dict[str, Any]:
         """{"tabla","capa","dominio","pais","owner","columnas":[{name,type,descripcion,pii,fin_sensible}]}"""
@@ -37,6 +41,10 @@ class Lakehouse(ABC):
     @abstractmethod
     def muestrear_columna(self, tabla: str, columna: str, n: int) -> list[str | None]:
         """Raw values (n max). They never leave the service: the caller masks them."""
+
+    @abstractmethod
+    def perfilar(self, tabla: str, n: int, usuario: str | None = None) -> dict[str, Any]:
+        """{"filas","archivos","datos_en","columnas","muestra"}. Raw rows: the caller masks them."""
 
     @abstractmethod
     def otorgar(

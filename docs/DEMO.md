@@ -19,6 +19,13 @@ Recorrido real con capturas (Carlos, owner de riesgo y steward), paso a paso: [i
   última actualización de su definición en Glue), cuántas columnas son sensibles, si hay etiquetas propuestas por revisar, los tags reales
   de cada columna, quién tiene acceso vigente y las otras tablas del dominio. Los usuarios de datos tienen además **Solicitar
   acceso** (abre el chat con la tabla escrita) y **Probar consulta** (Athena con su propio rol). No usa el LLM.
+  - **Ver muestra**: filas, última carga de datos y 5 filas enmascaradas. Solo se ve la forma del dato (`9`, `a`, `***`), así
+    que la puede ver cualquiera sin tener acceso. Bronze no se muestra (R01).
+  - **Linaje**: de qué tablas viene y a cuáles alimenta. Es declarado en `config/linaje.yaml`, no detectado: los datos son
+    sintéticos y no hay pipelines que lo reporten.
+  - **Alertas**: propuestas y solicitudes sin atender, accesos que vencen en 7 días o vencidos sin revocar.
+  - **Consumo y costo**: cada consulta de Athena hecha desde la app, con duración, bytes y costo estimado.
+  - **Historial de gobierno**: quién pidió, aprobó o rechazó accesos y etiquetas.
 
 Cada respuesta del chat muestra insignias en vivo (skill en azul, herramientas MCP en verde, guardrail en naranja), el id de
 traza y el costo en USD.

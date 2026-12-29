@@ -57,6 +57,16 @@ def _is_denied(text: str) -> bool:
     return any(m in t for m in _DENIED_MARKERS)
 
 
+def _iso_athena(v: str | None) -> str | None:
+    """'2026-12-01 00:15:20.000 UTC' -> ISO 8601; None si el formato no es el esperado."""
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(v.removesuffix(" UTC")).replace(tzinfo=UTC).isoformat()
+    except ValueError:
+        return None
+
+
 class AwsLakehouse(Lakehouse):
     def __init__(
         self,
@@ -195,7 +205,7 @@ class AwsLakehouse(Lakehouse):
         return self.account_id
 
     def _run_athena(
-        self, athena: Any, sql: str, database: str | None = None
+        self, athena: Any, sql: str, database: str | None = None, meta: dict[str, Any] | None = None
     ) -> tuple[list[str], list[list[str | None]]]:
         kwargs: dict[str, Any] = {"QueryString": sql, "WorkGroup": self.s.athena_workgroup}
         if database:
@@ -204,8 +214,13 @@ class AwsLakehouse(Lakehouse):
             kwargs["ResultConfiguration"] = {"OutputLocation": self.s.athena_results_s3}
         qid = athena.start_query_execution(**kwargs)["QueryExecutionId"]
         for _ in range(self._max_polls):
-            st = athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"]
+            qe = athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]
+            st = qe["Status"]
             state = st["State"]
+            if state in ("SUCCEEDED", "FAILED", "CANCELLED") and self.on_query and meta:
+                stats = qe.get("Statistics") or {}
+                self.on_query({**meta, "estado": state, "bytes": int(stats.get("DataScannedInBytes") or 0),
+                               "ms": int(stats.get("TotalExecutionTimeInMillis") or 0)})
             if state == "SUCCEEDED":
                 break
             if state in ("FAILED", "CANCELLED"):
@@ -285,12 +300,45 @@ class AwsLakehouse(Lakehouse):
         athena = self._client("athena", "sampler")
         sql = f'SELECT "{columna}" FROM "{db}"."{name}" LIMIT {int(n)}'
         try:
-            _cols, rows = self._run_athena(athena, sql, db)
+            _cols, rows = self._run_athena(
+                athena, sql, db, {"tabla": tabla, "operacion": "clasificar", "usuario": None})
         except AthenaFailure as e:
             raise StewardError("backend_error", f"Athena fallo al muestrear: {e.reason[:200]}") from e
         except ClientError as e:
             raise StewardError("backend_error", f"Athena error: {_code(e)}") from e
         return [r[0] for r in rows]
+
+    def perfilar(self, tabla: str, n: int, usuario: str | None = None) -> dict[str, Any]:
+        db, name = self._split(tabla)
+        self.catalog.get(tabla)
+        meta = {"tabla": tabla, "operacion": "perfil", "usuario": usuario}
+        frm = f'FROM "{db}"."{name}"'
+        try:
+            athena = self._client("athena", "sampler")
+            try:
+                # Columnas ocultas de Athena v3: fecha del Parquet mas reciente = ultima carga real de datos.
+                _c, r = self._run_athena(
+                    athena, f'SELECT count(*), count(DISTINCT "$path"), max("$file_modified_time") {frm}', db, meta)
+                filas, archivos, datos_en = r[0]
+            except AthenaFailure as e:
+                if _is_denied(e.reason):
+                    raise
+                _c, r = self._run_athena(athena, f"SELECT count(*) {frm}", db, meta)
+                filas, archivos, datos_en = r[0][0], None, None
+            cols, rows = self._run_athena(athena, f"SELECT * {frm} LIMIT {int(n)}", db, meta)
+        except AthenaFailure as e:
+            if _is_denied(e.reason):
+                raise StewardError("acceso_denegado", "El rol de muestreo no puede leer esta tabla.") from e
+            raise StewardError("backend_error", f"Athena fallo al perfilar: {e.reason[:200]}") from e
+        except ClientError as e:
+            raise StewardError("backend_error", f"Athena error: {_code(e)}") from e
+        return {
+            "filas": int(filas or 0),
+            "archivos": int(archivos) if archivos else None,
+            "datos_en": _iso_athena(datos_en),
+            "columnas": cols,
+            "muestra": rows,
+        }
 
     def _filtros_tabla(self, usuario: str) -> list[dict[str, Any]]:
         # Lake Formation solo deja listar permisos de otros principales a los admins, y el
@@ -357,7 +405,8 @@ class AwsLakehouse(Lakehouse):
         try:
             athena = self._client("athena", f"persona-{usuario}")
             cols, rows = self._run_athena(
-                athena, f'SELECT * FROM "{db}"."{name}" LIMIT {SAMPLE_ROWS}', db
+                athena, f'SELECT * FROM "{db}"."{name}" LIMIT {SAMPLE_ROWS}', db,
+                {"tabla": tabla, "operacion": "consulta", "usuario": usuario},
             )
         except StewardError as e:
             if e.code == "acceso_denegado":

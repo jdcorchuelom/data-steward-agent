@@ -365,6 +365,81 @@ function propuestaCell(p) {
   return el("span", "tag warn", "pii=" + p.pii + " · fin=" + p.fin_sensible + " (" + pct + " %)");
 }
 
+function chipTabla(x) {
+  const b = el("button", "ghost chip", x); b.type = "button";
+  b.onclick = () => { $("lk-tabla").value = x; verTabla(); };
+  return b;
+}
+
+function linajeCard(d) {
+  const l = d.linaje || {}, desde = l.desde || [], hacia = l.hacia || [];
+  if (!desde.length && !hacia.length) return null;
+  const it = el("div", "item"), g = el("div", "linaje");
+  it.appendChild(el("strong", "", "Linaje"));
+  const lado = (titulo, xs, vacio) => {
+    const c = el("div", "lin-col"); c.appendChild(el("span", "muted small", titulo));
+    for (const x of xs) c.appendChild(chipTabla(x.tabla));
+    if (!xs.length) c.appendChild(el("span", "muted small", vacio));
+    return c;
+  };
+  const centro = el("div", "lin-col"); centro.append(el("span", "muted small", "esta tabla"), el("span", "lin-actual", d.tabla));
+  g.append(lado("viene de", desde, "sin origen declarado"), el("span", "lin-flecha", "→"), centro,
+    el("span", "lin-flecha", "→"), lado("alimenta a", hacia, "ninguna tabla"));
+  it.append(g, el("p", "muted small", "Declarado por el equipo de datos (config/linaje.yaml), no detectado de pipelines."));
+  return it;
+}
+
+const usd = (x) => "US$ " + (x || 0).toLocaleString("es", { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+function tamano(b) {
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB";
+  return b >= 1024 ? (b / 1024).toFixed(1) + " KB" : (b || 0) + " B";
+}
+
+function consumoCard(c) {
+  if (!c) return null;
+  const it = el("div", "item"); it.appendChild(el("strong", "", "Consumo y costo en Athena"));
+  if (!c.consultas) { it.appendChild(el("p", "muted", "Todavía no hay consultas medidas. Usa «Ver muestra» o «Probar consulta».")); return it; }
+  const ks = el("div", "kpis");
+  ks.append(kpi(c.consultas, "consultas desde el " + new Date(c.desde).toLocaleDateString()), kpi(tamano(c.bytes), "escaneados"),
+    kpi(usd(c.costo_usd), "costo estimado"));
+  it.append(ks, tabla(["Cuándo", "Quién", "Para qué", "Resultado", "Duración", "Escaneado", "Costo"], (c.ultimas || []).map((q) => [
+    new Date(q.ts).toLocaleString(), q.usuario || "agente", q.operacion,
+    el("span", "tag " + (q.estado === "SUCCEEDED" ? "ok" : "bad"), q.estado === "SUCCEEDED" ? "correcta" : "fallida"),
+    (q.ms / 1000).toFixed(1) + " s", tamano(q.bytes), usd(q.costo_usd)])),
+    el("p", "muted small", "Consultas hechas desde esta app. Estimado a US$ 5 por TB, con el mínimo de 10 MB que cobra Athena por consulta."));
+  return it;
+}
+
+function historialCard(h) {
+  if (!h || !h.length) return null;
+  const it = el("div", "item"); it.appendChild(el("strong", "", "Historial de gobierno"));
+  it.appendChild(tabla(["Cuándo", "Quién", "Qué pasó"], h.map((e) => [new Date(e.ts).toLocaleString(), e.quien, e.texto])));
+  return it;
+}
+
+async function verMuestra() {
+  const box = $("lk-resultado"), t = $("lk-tabla").value, btn = $("lk-perfil");
+  if (!t) return;
+  btn.disabled = true;
+  box.replaceChildren(el("p", "muted", "Leyendo la tabla en Athena…"));
+  try {
+    const p = await api("/api/lakehouse/perfil", { method: "POST", body: { tabla: t } });
+    if ($("lk-tabla").value !== t) return;
+    await verTabla();  // refresca el consumo con las consultas recien hechas
+    if ($("lk-tabla").value !== t) return;
+    const it = el("div", "item"); it.appendChild(el("strong", "", "Muestra enmascarada de " + t));
+    const ks = el("div", "kpis");
+    ks.append(kpi((p.filas || 0).toLocaleString("es"), "filas"));
+    if (p.archivos) ks.append(kpi(p.archivos, "archivos Parquet"));
+    if (p.datos_en) ks.append(kpi(new Date(p.datos_en).toLocaleDateString(), "última carga de datos"));
+    const cs = p.columnas || [];
+    it.append(ks, tabla(cs, (p.muestra || []).map((f) => cs.map((c) => f[c]))),
+      el("p", "muted small", "Solo se ve la forma del dato: 9 es un dígito, A o a es una letra. Las columnas sensibles van como ***."));
+    box.replaceChildren(it);
+  } catch (e) { if ($("lk-tabla").value === t) box.replaceChildren(el("p", "error", e.message)); }
+  finally { btn.disabled = false; }
+}
+
 let fichaSeq = 0;  // si el usuario cambia de tabla mientras carga, solo se pinta la ultima pedida
 async function verTabla() {
   const box = $("lk-detalle"), t = $("lk-tabla").value, seq = ++fichaSeq;
@@ -389,6 +464,7 @@ async function verTabla() {
       kpi(accesos.length, "accesos vigentes"),
       kpi(uso.solicitudes || 0, "solicitudes recibidas"));
     ficha.appendChild(ks);
+    for (const a of d.alertas || []) ficha.appendChild(el("p", "alerta " + (a.nivel === "bad" ? "bad" : "warn"), a.texto));
 
     const cols = el("div", "item");
     cols.appendChild(el("strong", "", "Columnas y LF-Tags"));
@@ -405,7 +481,7 @@ async function verTabla() {
     const estados = Object.entries(uso.por_estado || {});
     if (estados.length) acc.appendChild(el("p", "muted small", "Solicitudes: " + estados.map(([k, n]) => k + " " + n).join(" · ")));
 
-    const partes = [ficha, cols, acc];
+    const partes = [ficha, linajeCard(d), cols, acc, consumoCard(d.consumo), historialCard(d.historial)].filter(Boolean);
     if (Object.keys(rel).length) {
       const r = el("div", "item");
       r.appendChild(el("strong", "", "Otras tablas del dominio " + d.dominio));
@@ -413,9 +489,7 @@ async function verTabla() {
         if (!rel[capa]) continue;
         const fila = el("div", "rel"); fila.appendChild(el("span", "muted small", capa));
         for (const x of rel[capa]) {
-          const b = el("button", "ghost chip", x); b.type = "button";
-          b.onclick = () => { $("lk-tabla").value = x; verTabla(); };
-          fila.appendChild(b);
+          fila.appendChild(chipTabla(x));
         }
         r.appendChild(fila);
       }
@@ -474,6 +548,7 @@ async function loadPermisos() {
 $("lk-ver").addEventListener("click", verTabla);
 $("lk-tabla").addEventListener("change", verTabla);
 $("lk-probar").addEventListener("click", probarConsulta);
+$("lk-perfil").addEventListener("click", verMuestra);
 $("lk-solicitar").addEventListener("click", solicitarAcceso);
 $("lk-permisos-refresh").addEventListener("click", loadPermisos);
 $("tickets-estado").addEventListener("change", loadTickets);

@@ -14,6 +14,7 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+from pathlib import Path
 from typing import Annotated, Any
 
 import anyio
@@ -28,7 +29,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from . import __version__
 from .backends import crear_backend
 from .catalog import Catalog
-from .config import Settings, load_personas, load_policy
+from .config import Settings, load_linaje, load_personas, load_policy
 from .policy import PolicyEngine
 from .search import crear_buscador
 from .service import StewardService
@@ -76,9 +77,12 @@ def build_service(settings: Settings | None = None, **overrides: Any) -> Steward
     lakehouse = overrides.pop("lakehouse", None) or crear_backend(s, catalog)
     store = overrides.pop("store", None) or crear_store(s.database_url)
     buscador = overrides.pop("buscador", None) or crear_buscador(s, catalog)
+    linaje = overrides.pop("linaje", None)
+    if linaje is None:
+        linaje = load_linaje(Path(s.policy_path).parent / "linaje.yaml")
     require_preview = os.environ.get("REQUIRE_PREVIEW", "0") == "1"
     return StewardService(
-        s, catalog, engine, personas, lakehouse, store, buscador, require_preview=require_preview, **overrides
+        s, catalog, engine, personas, lakehouse, store, buscador, linaje=linaje, require_preview=require_preview, **overrides
     )
 
 
@@ -346,6 +350,12 @@ def create_app(settings: Settings | None = None, service: StewardService | None 
     async def admin_ficha(request: Request) -> JSONResponse:
         """Portal del dataset (pestana Lakehouse): ficha, gobierno, accesos vigentes y uso."""
         return await _admin(svc.ficha_tabla, request.query_params.get("tabla", ""))
+
+    @mcp.custom_route("/admin/perfil", methods=["POST"])
+    async def admin_perfil(request: Request) -> JSONResponse:
+        """Portal del dataset: filas, ultima carga y muestra enmascarada (consulta Athena)."""
+        b = await _json(request)
+        return await _admin(svc.perfil_tabla, str(b.get("tabla", "")), str(b.get("usuario", "")))
 
     @mcp.custom_route("/admin/propuestas", methods=["GET"])
     async def admin_propuestas(request: Request) -> JSONResponse:

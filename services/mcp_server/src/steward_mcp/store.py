@@ -55,6 +55,10 @@ class Store(ABC):
         guardrail_layer: str | None = None,
     ) -> None: ...
     @abstractmethod
+    def consultas_tabla(self, tabla: str) -> list[dict[str, Any]]:
+        """Consultas de Athena medidas sobre una tabla (evento 'athena'), de la mas reciente a la mas antigua."""
+
+    @abstractmethod
     def listar_auditoria(self, evento: str | None = None) -> list[dict[str, Any]]: ...
 
 
@@ -147,6 +151,9 @@ class MemoryStore(Store):
 
     def listar_auditoria(self, evento=None):
         return [dict(a) for a in self.auditoria if evento is None or a["evento"] == evento]
+
+    def consultas_tabla(self, tabla):
+        return [a for a in reversed(self.listar_auditoria("athena")) if a["detalle"].get("tabla") == tabla]
 
 
 _SOL_COLS = ["usuario", "tablas", "filtro_pais", "columnas_excluidas", "plazo_dias", "proposito", "estado", "regla_citada", "owner", "aprobado_por", "comentario_owner", "filtro_creado", "decidido_en", "expira_en", "trace_id"]
@@ -272,6 +279,12 @@ class PgStore(Store):
             if evento:
                 return list(c.execute("SELECT * FROM auditoria WHERE evento = %s ORDER BY id", (evento,)).fetchall())
             return list(c.execute("SELECT * FROM auditoria ORDER BY id").fetchall())
+
+    def consultas_tabla(self, tabla):
+        with self._conn() as c:
+            return list(c.execute(
+                "SELECT ts, usuario, detalle FROM auditoria WHERE evento = 'athena' AND detalle->>'tabla' = %s "
+                "ORDER BY id DESC", (tabla,)).fetchall())
 
 
 def crear_store(database_url: str | None) -> Store:

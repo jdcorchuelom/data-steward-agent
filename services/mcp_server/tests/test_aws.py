@@ -340,3 +340,32 @@ def test_filter_name_carries_user():
     n = nombre_filtro("abcd1234-0000", TABLA, "andres")
     assert n == "stw_abcd1234_andres_silver_credito_cuentas_tarjeta"
     assert es_filtro_de(n, "andres") and not es_filtro_de(n, "sofia") and not es_filtro_de(n, "andre")
+
+
+SQL_PERFIL = ('SELECT count(*), count(DISTINCT "$path"), max("$file_modified_time") '
+              'FROM "silver_credito"."cuentas_tarjeta"')
+
+
+def test_perfilar_lee_filas_ultima_carga_y_mide_cada_consulta(env):
+    lh, stubs = env
+    medidas = []
+    lh.on_query = medidas.append
+    at = activate(stubs, ("athena", "sampler"))
+    athena_ok(at, SQL_PERFIL, ["a", "b", "c"], [["2000", "1", "2026-12-01 00:15:20.000 UTC"]])
+    athena_ok(at, 'SELECT * FROM "silver_credito"."cuentas_tarjeta" LIMIT 5', ["id_cuenta"], [["x1"]], qid="q2")
+    p = lh.perfilar(TABLA, 5, "carlos")
+    assert (p["filas"], p["archivos"], p["datos_en"]) == (2000, 1, "2026-12-01T00:15:20+00:00")
+    assert p["muestra"] == [["x1"]]
+    assert [m["operacion"] for m in medidas] == ["perfil", "perfil"] and medidas[0]["usuario"] == "carlos"
+
+
+def test_perfilar_sin_columnas_ocultas_sigue_con_el_conteo(env):
+    lh, stubs = env
+    at = activate(stubs, ("athena", "sampler"))
+    at.add_response("start_query_execution", {"QueryExecutionId": "q7"})
+    at.add_response("get_query_execution", {"QueryExecution": {"QueryExecutionId": "q7", "Status": {
+        "State": "FAILED", "StateChangeReason": "COLUMN_NOT_FOUND: $file_modified_time"}}})
+    athena_ok(at, 'SELECT count(*) FROM "silver_credito"."cuentas_tarjeta"', ["a"], [["2000"]])
+    athena_ok(at, 'SELECT * FROM "silver_credito"."cuentas_tarjeta" LIMIT 5', ["id_cuenta"], [["x1"]], qid="q2")
+    p = lh.perfilar(TABLA, 5)
+    assert p["filas"] == 2000 and p["datos_en"] is None
